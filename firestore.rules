@@ -1,0 +1,50 @@
+rules_version = '2';
+
+// LUẬT BẢO MẬT CHO HÁN NGỮ HÀNH TRÌNH
+// - Mỗi người chỉ đọc/ghi hồ sơ của chính mình (users/<uid>).
+// - Người dùng không tự mở khoá được tài khoản của mình (trường "blocked").
+// - Quản trị viên (có tài liệu admins/<uid>) đọc được mọi hồ sơ, được khoá/mở khoá, xoá tiến độ.
+// - Danh sách admins chỉ sửa được trong Firebase Console, không sửa được từ web.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function isAdmin() {
+      return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    match /users/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+
+      // Tạo hồ sơ của chính mình, không được tự đặt blocked = true/false khác false
+      allow create: if signedIn() && request.auth.uid == uid
+                    && request.resource.data.get('blocked', false) == false;
+
+      // Tự cập nhật hồ sơ khi chưa bị khoá, và không được đổi trường blocked
+      allow update: if (signedIn() && request.auth.uid == uid
+                        && resource.data.get('blocked', false) == false
+                        && request.resource.data.get('blocked', false) == false)
+                    || isAdmin();
+
+      allow delete: if isAdmin();
+    }
+
+    // Bảng "Từ đang được tra nhiều": mỗi ngày một tài liệu trends/<YYYY-MM-DD>
+    // Ai đăng nhập cũng đọc được; chỉ được ghi trường w (đếm số lượt tra) và updated.
+    match /trends/{day} {
+      allow read: if signedIn();
+      allow create, update: if signedIn()
+                    && day.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+                    && request.resource.data.keys().hasOnly(['w', 'updated'])
+                    && request.resource.data.w is map
+                    && request.resource.data.w.size() <= 3000;
+      allow delete: if isAdmin();
+    }
+
+    match /admins/{uid} {
+      // Mỗi người chỉ kiểm tra được mình có phải admin không
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow write: if false;
+    }
+  }
+}

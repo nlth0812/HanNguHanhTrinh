@@ -1,0 +1,18 @@
+# Hán Ngữ Hành Trình — bản web có tài khoản (Firebase)
+
+Các bước cài đặt (chi tiết trong tài liệu hướng dẫn trên Claude):
+1. Tạo dự án Firebase, bật Authentication (Email/Password + Google), tạo Firestore.
+2. Dán cấu hình vào js/firebase-config.js; dán firestore.rules vào Firestore → Rules → Publish.
+3. Đưa thư mục này lên mạng (Netlify Drop hoặc `firebase deploy`), thêm tên miền vào Authorized domains.
+4. Đăng ký tài khoản của bạn, tạo tài liệu admins/<UID của bạn> trong Firestore để có trang Quản trị.
+
+Lưu ý: không mở được bằng cách bấm đúp index.html — cần chạy qua máy chủ web (VS Code: Live Server).
+
+## Bật bot AI (Firebase AI Logic – Gemini)
+1. Firebase Console → AI Services → AI Logic → Get started → chọn **Gemini Developer API** (miễn phí, không cần thẻ).
+2. Không cần dán khoá API vào code: Firebase tự lo. Tên model nằm ở hằng `AI_MODELS` trong js/app.js.
+3. Mỗi người tối đa 80 tin nhắn AI/ngày (hằng `AI_DAILY`).
+
+## Từ vựng & ngữ pháp HSK 5–6 (chuẩn 3.0, đề cương 2025)
+- js/data-hsk56-30.js: HSK 5 (1.600 từ mới) và HSK 6 (1.800 từ mới), mỗi từ có câu ví dụ + nghĩa.
+- js/data-nguphap56.js: 8 điểm ngữ pháp HSK 5 và 8 điểm HSK 6.

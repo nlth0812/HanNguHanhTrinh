@@ -1,0 +1,36 @@
+# Tự động deploy lên Firebase mỗi khi đẩy code lên nhánh main của GitHub.
+# Deploy cả 2 thứ: trang web (Hosting) và luật bảo mật Firestore (firestore.rules).
+# Cần 1 secret trong GitHub: FIREBASE_SERVICE_ACCOUNT_HANYU (nội dung file khoá JSON của service account).
+name: Deploy lên Firebase
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:        # cho phép bấm chạy tay trong tab Actions
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Lấy code từ GitHub
+        uses: actions/checkout@v4
+
+      - name: Cài Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Cài Firebase CLI
+        run: npm install -g firebase-tools
+
+      - name: Ghi khoá service account ra file tạm
+        env:
+          SA_KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_HANYU }}
+        run: |
+          if [ -z "$SA_KEY" ]; then echo "Chưa có secret FIREBASE_SERVICE_ACCOUNT_HANYU"; exit 1; fi
+          printf '%s' "$SA_KEY" > "$RUNNER_TEMP/sa.json"
+
+      - name: Deploy web + luật Firestore
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/sa.json
+        run: firebase deploy --only hosting,firestore:rules --project hanyu-1f055 --non-interactive
