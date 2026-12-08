@@ -16,3 +16,10 @@ Lưu ý: không mở được bằng cách bấm đúp index.html — cần ch�
 ## Từ vựng & ngữ pháp HSK 5–6 (chuẩn 3.0, đề cương 2025)
 - js/data-hsk56-30.js: HSK 5 (1.600 từ mới) và HSK 6 (1.800 từ mới), mỗi từ có câu ví dụ + nghĩa.
 - js/data-nguphap56.js: 8 điểm ngữ pháp HSK 5 và 8 điểm HSK 6.
+
+## Tự động deploy (GitHub → Firebase)
+Mỗi lần đẩy code lên nhánh `main`, GitHub Actions (`.github/workflows/firebase-deploy.yml`) tự deploy:
+- Web → Firebase Hosting: https://hanyu-1f055.web.app
+- `firestore.rules` → luật Firestore (sửa luật trong file này, không sửa trên Console)
+
+Khoá service account của Firebase chỉ nằm trong **GitHub → Settings → Secrets and variables → Actions → `FIREBASE_SERVICE_ACCOUNT`**.
