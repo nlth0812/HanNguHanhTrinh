@@ -606,3 +606,4 @@ b.lvtag{color:var(--red)}
 }
 @media(min-width:821px) and (max-width:1320px){.nav a{padding:0 10px}.nav{gap:2px}}
 @media(min-width:821px) and (max-width:1120px){.brand>span:last-child{display:none}}
+.tt-vi{font-size:20px;margin:0 0 10px}

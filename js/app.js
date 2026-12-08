@@ -261,7 +261,7 @@ RENDER.home = () => {
       <a class="card go" href="#practice"><span class="big hz">译</span><h3>Luyện dịch</h3><span class="muted">Dịch Việt ⇄ Trung, chấm điểm và giải thích lỗi.</span></a>
       <a class="card go" href="#doc"><span class="big hz">读</span><h3>Luyện đọc</h3><span class="muted">${(window.READINGS || []).length} đoạn văn HSK 1–6, có pinyin, giọng đọc và câu hỏi.</span></a>
       <a class="card go" href="#shadow"><span class="big hz">影</span><h3>Shadowing & Podcast</h3><span class="muted">${(window.SHADOWING || []).length} bài theo cấp + ${(window.PODCASTS || []).length} tập podcast: nghe, nhại lại, chấm điểm.</span></a>
-      <a class="card go" href="#thithu"><span class="big hz">考</span><h3>Thi thử HSK</h3><span class="muted">${(window.MOCKTESTS || []).length} đề HSK 1–6: nghe, đọc, viết, có giải thích đáp án.</span></a>
+      <a class="card go" href="#thithu"><span class="big hz">考</span><h3>Thi thử HSK</h3><span class="muted">${(window.MOCKTESTS || []).length} đề HSK 1–6: nghe, đọc, viết, dịch Việt → Trung, có giải thích đáp án.</span></a>
     </div>`;
   const dq = $("#dictq");
   dq.addEventListener("input", (e) => { dictQ = e.target.value; clearTimeout(dictTimer); dictTimer = setTimeout(drawDict, 150); });
@@ -1750,7 +1750,11 @@ if (hasTTS) speechSynthesis.addEventListener("voiceschanged", () => { if ($("#pa
 // hội thoại thì câu lẻ giọng nữ, câu chẵn giọng nam. Đề nghe không hiện chữ cho đến khi xem đáp án / nộp bài.
 // "Xem đáp án" từng câu: câu đó hiện giải thích ngay nhưng KHÔNG tính điểm.
 const TESTS = () => window.MOCKTESTS || [];
-const TT_SEC = { nghe: ["听力", "Nghe hiểu"], doc: ["阅读", "Đọc hiểu"], viet: ["书写", "Viết (sắp xếp câu)"] };
+const TT_SEC = { nghe: ["听力", "Nghe hiểu"], doc: ["阅读", "Đọc hiểu"], viet: ["书写", "Viết (sắp xếp câu)"], dich: ["翻译", "Dịch Việt → Trung"] };
+const TT_SECS = ["nghe", "doc", "viet", "dich"];
+// Câu đã làm: có chọn đáp án / đã xếp từ / đã gõ bài dịch
+const ttHas = (a) => a != null && !(Array.isArray(a) && !a.length) && !(typeof a === "string" && !a.trim());
+const TT_PASS_TR = 80;                                       // câu dịch đạt từ 80 điểm (bộ chấm Luyện dịch) thì tính đúng
 let ttId = "", tt = null, ttTimer = 0, ttPy = true, ttConfirm = false, ttLvF = 0;
 const TTEST = () => TESTS().find((x) => x.id === ttId);
 const ttNorm = (s) => s.replace(/[\s，。！？、,.!?：:“”"']/g, "");
@@ -1776,7 +1780,8 @@ function ttPlay(audio, rate = 0.9) {
 const ttPyLine = (zh) => (ttPy && tt && TTEST().level <= 2 && pinyinFn ? `<span class="tt-py">${esc(toPinyin(zh))}</span>` : "");
 
 function ttCorrect(q, ans) {
-  if (ans == null) return false;
+  if (!ttHas(ans)) return false;
+  if (q.type === "trans") return grade(q, ans).score >= TT_PASS_TR;
   if (q.type === "order") return q.answers.some((a) => ttNorm(a) === ttNorm(ans.join("")));
   return ans === q.a;
 }
@@ -1799,7 +1804,7 @@ RENDER.thithu = () => {
   const list = TESTS().filter((t) => t.level === ttLvF);
   $("#page-thithu").innerHTML = `
     <h1>Thi thử HSK</h1>
-    <p class="muted" style="margin-top:-6px">Đề luyện tập theo dạng đề HSK: <b>Nghe</b> (giọng máy đọc) · <b>Đọc</b> · <b>Viết</b> (từ HSK 3). Mỗi câu có nút <b>💡 Xem đáp án</b>; nộp bài để xem điểm và giải thích từng câu. <span style="font-size:14px">Đề do app tự biên soạn, không phải đề thi chính thức.</span></p>
+    <p class="muted" style="margin-top:-6px">Đề luyện tập theo dạng đề HSK: <b>Nghe</b> (giọng máy đọc) · <b>Đọc</b> · <b>Viết</b> (từ HSK 3) · <b>Dịch Việt → Trung</b>. Mỗi câu có nút <b>💡 Xem đáp án</b>; nộp bài để xem điểm và giải thích từng câu. <span style="font-size:14px">Đề do app tự biên soạn, không phải đề thi chính thức.</span></p>
     <div class="chips" style="margin:14px 0">${[1, 2, 3, 4, 5, 6].map((n) => `<button class="chip ${n === ttLvF ? "on" : ""}" data-act="ttlv" data-n="${n}">HSK ${n} <span class="cnt">${TESTS().filter((t) => t.level === n).length}</span></button>`).join("")}</div>
     <div class="grid2">${list.map((t) => {
       const cnt = (s) => t.qs.filter((q) => q.sec === s).length;
@@ -1808,7 +1813,7 @@ RENDER.thithu = () => {
         <div class="row" style="justify-content:space-between"><span class="badge red">HSK ${t.level}</span>${best != null ? `<span class="badge ${best >= 60 ? "" : "gold"}">Cao nhất: ${best}%</span>` : ""}</div>
         <h2 style="margin:10px 0 4px">${esc(t.title)}</h2>
         <p class="muted" style="margin:0 0 12px">${t.qs.length} câu · ⏱ ${t.minutes} phút</p>
-        <div class="tt-secs">${["nghe", "doc", "viet"].filter(cnt).map((s) => `<span><b class="hz">${TT_SEC[s][0]}</b> ${TT_SEC[s][1].split(" (")[0]} · ${cnt(s)}</span>`).join("")}</div>
+        <div class="tt-secs">${TT_SECS.filter(cnt).map((s) => `<span><b class="hz">${TT_SEC[s][0]}</b> ${TT_SEC[s][1].split(" (")[0]} · ${cnt(s)}</span>`).join("")}</div>
         <button class="btn primary" style="margin-top:14px;width:100%" data-act="ttstart" data-id="${t.id}">▶ Bắt đầu làm bài</button>
       </div>`;
     }).join("") || `<p class="muted">Chưa có đề cho cấp này.</p>`}</div>
@@ -1826,12 +1831,12 @@ ACT.ttstart = (b) => {
   ttId = b.dataset.id; const t = TTEST();
   // Xáo thứ tự đáp án (trừ câu Đúng/Sai) để mỗi lần làm đề đáp án nằm ở vị trí khác nhau
   const qs = t.qs.map((q) => {
-    if (q.type === "tf" || q.type === "order") return q;
+    if (!q.o || q.type === "tf") return q;
     const idx = shuffle(q.o.map((_, j) => j));
     return { ...q, o: idx.map((j) => q.o[j]), a: idx.indexOf(q.a) };
   });
   tt = { qs, ans: {}, peek: {}, plays: {}, done: false, end: Date.now() + t.minutes * 60000, order: {} };
-  qs.forEach((q, i) => { if (q.type === "order") tt.order[i] = shuffle(q.words.map((_, j) => j)); });
+  qs.forEach((q, i) => { if (q.type === "order" || q.type === "trans") tt.order[i] = shuffle(q.words.map((_, j) => j)); });
   ttConfirm = false;
   if (t.level <= 2 && !pinyinFn) loadPinyin().then(() => !$("#page-thithu").hidden && tt && drawTest());
   drawTest(); window.scrollTo(0, 0);
@@ -1852,7 +1857,17 @@ function ttQHTML(q, i) {
     }
   }
   if (q.text) body += `<div class="tt-text hz">${esc(q.text)}${ttPyLine(q.text)}</div>`;
-  if (q.type === "order") {
+  if (q.type === "trans") {
+    body += `<p class="tt-q" style="font-weight:400;margin-bottom:4px">Dịch câu sau sang tiếng Trung:</p><p class="prompt tt-vi">${esc(q.vi)}</p>`;
+    if (!show) {
+      body += `<input type="text" class="answer-input tt-in" data-i="${i}" lang="zh" placeholder="Gõ chữ Hán hoặc bấm các từ gợi ý bên dưới" value="${esc(ans || "")}" autocomplete="off">
+        <div class="row" style="margin-top:8px">${tt.order[i].map((j) => `<button class="tile" data-act="tttile" data-i="${i}" data-w="${esc(q.words[j])}">${esc(q.words[j])}</button>`).join("")}
+        ${ttHas(ans) ? `<button class="btn sm ghost" data-act="ttclear" data-i="${i}">↺ Xoá</button>` : ""}</div>
+        <p class="muted" style="font-size:13px;margin:6px 0 0">Các ô chữ chỉ là gợi ý, có 1 từ gây nhiễu. Đạt từ ${TT_PASS_TR} điểm được tính là đúng.</p>`;
+    } else if (ttHas(ans)) {
+      body += `<p style="margin:4px 0">Bài làm: <span class="hz" style="font-size:20px">${esc(ans)}</span></p>${resultHTML(q, grade(q, ans))}`;
+    }
+  } else if (q.type === "order") {
     const picked = ans || [];
     const usedIdx = tt.used?.[i] || [];
     body += `<p class="tt-q">Sắp xếp các từ thành câu đúng:</p>
@@ -1868,8 +1883,9 @@ function ttQHTML(q, i) {
         return `<button class="tt-opt ${cls}" data-act="ttpick" data-i="${i}" data-j="${j}" ${show ? "disabled" : ""}><b>${"ABCD"[j]}</b><span><span class="${/[一-鿿]/.test(o) ? "hz" : ""}">${esc(o)}</span>${q.type !== "tf" && /[一-鿿]/.test(o) ? ttPyLine(o) : ""}</span></button>`;
       }).join("")}</div>`;
   }
-  const verdict = !show ? "" : tt.peek[i] && !tt.done ? `<b>💡 Đáp án:</b> ` : ok ? `<b>✓ Đúng.</b> ` : ans == null || (Array.isArray(ans) && !ans.length) ? `<b>Chưa làm.</b> ` : `<b>✗ Sai.</b> `;
-  const answerTxt = q.type === "order" ? `<span class="hz">${esc(q.answers[0])}</span>${q.answers.length > 1 ? ` (hoặc: <span class="hz">${q.answers.slice(1).map(esc).join(" / ")}</span>)` : ""}` : `${"ABCD"[q.a]}. <span class="hz">${esc(q.o[q.a])}</span>`;
+  const trScore = q.type === "trans" && ttHas(ans) ? grade(q, ans).score : null;
+  const verdict = !show ? "" : tt.peek[i] && !tt.done ? `<b>💡 Đáp án:</b> ` : ok ? `<b>✓ Đúng${trScore != null ? ` (${trScore} điểm)` : ""}.</b> ` : !ttHas(ans) ? `<b>Chưa làm.</b> ` : `<b>✗ ${trScore != null ? `Chưa đạt (${trScore}/${TT_PASS_TR} điểm)` : "Sai"}.</b> `;
+  const answerTxt = q.type === "order" || q.type === "trans" ? `<span class="hz">${esc(q.answers[0])}</span>${q.answers.length > 1 ? ` (hoặc: <span class="hz">${q.answers.slice(1).map(esc).join(" / ")}</span>)` : ""}` : `${"ABCD"[q.a]}. <span class="hz">${esc(q.o[q.a])}</span>`;
   return `<div class="card tt-item ${show ? (tt.peek[i] && !tt.done ? "peek" : ok ? "ok" : "no") : ""}" id="ttq${i}">
     <div class="tt-head"><span class="ks-no">${i + 1}</span>${tt.peek[i] ? `<span class="badge gold" title="Câu đã xem đáp án không tính điểm">👁 đã xem đáp án</span>` : ""}
       ${!show ? `<button class="linkbtn tt-peek" data-act="ttpeek" data-i="${i}">💡 Xem đáp án</button>` : ""}</div>
@@ -1879,8 +1895,8 @@ function ttQHTML(q, i) {
 }
 function drawTest() {
   const t = TTEST(); if (!t) return RENDER.thithu();
-  const secs = ["nghe", "doc", "viet"].filter((s) => tt.qs.some((q) => q.sec === s));
-  const answered = tt.qs.filter((q, i) => tt.ans[i] != null && !(Array.isArray(tt.ans[i]) && !tt.ans[i].length)).length;
+  const secs = TT_SECS.filter((s) => tt.qs.some((q) => q.sec === s));
+  const answered = tt.qs.filter((q, i) => ttHas(tt.ans[i])).length;
   const r = tt.done ? ttScore() : null;
   let html = `<div class="tt-bar">
       <button class="btn sm ghost" data-act="ttquit">← Danh sách đề</button>
@@ -1891,7 +1907,7 @@ function drawTest() {
         : `<button class="btn sm ${ttConfirm ? "" : "primary"}" data-act="ttsubmit">${ttConfirm ? `Còn ${tt.qs.length - answered} câu chưa làm — bấm lần nữa để nộp` : "📝 Nộp bài"}</button>`}
     </div>
     <div class="tt-nav">${tt.qs.map((q, i) => {
-      const done = tt.ans[i] != null && !(Array.isArray(tt.ans[i]) && !tt.ans[i].length);
+      const done = ttHas(tt.ans[i]);
       const cls = tt.done ? (tt.peek[i] ? "peek" : ttCorrect(q, tt.ans[i]) ? "ok" : "no") : tt.peek[i] ? "peek" : done ? "on" : "";
       return `<button class="${cls}" data-act="ttgo" data-i="${i}">${i + 1}</button>`;
     }).join("")}</div>`;
@@ -1912,6 +1928,10 @@ function drawTest() {
   }
   $("#page-thithu").innerHTML = html;
   $("#page-thithu").querySelectorAll("[data-tt]").forEach((cb) => cb.addEventListener("change", () => { ttPy = cb.checked; drawTest(); }));
+  $("#page-thithu").querySelectorAll(".tt-in").forEach((inp) => inp.addEventListener("input", () => {
+    const i = +inp.dataset.i; tt.ans[i] = inp.value; ttConfirm = false;
+    const nb = $(`.tt-nav [data-i="${i}"]`); if (nb) nb.classList.toggle("on", ttHas(inp.value));
+  }));
   if (!tt.done) ttTick();
 }
 function ttRedrawKeepScroll() { const y = window.scrollY; drawTest(); window.scrollTo(0, y); }
@@ -1925,6 +1945,7 @@ ACT.ttword = (b) => {
   tt.used[i].push(j); tt.ans[i] = tt.used[i].map((k) => q.words[k]); ttConfirm = false; ttRedrawKeepScroll();
 };
 ACT.ttclear = (b) => { const i = +b.dataset.i; if (tt.used) tt.used[i] = []; delete tt.ans[i]; ttRedrawKeepScroll(); };
+ACT.tttile = (b) => { const i = +b.dataset.i; tt.ans[i] = (tt.ans[i] || "") + b.dataset.w; ttConfirm = false; ttRedrawKeepScroll(); };
 ACT.ttpeek = (b) => { tt.peek[+b.dataset.i] = true; ttRedrawKeepScroll(); };
 ACT.ttgo = (b) => { const el = $("#ttq" + b.dataset.i); if (el) el.scrollIntoView({ behavior: "smooth", block: "center" }); };
 ACT.ttquit = () => {
@@ -1939,7 +1960,7 @@ function ttSubmit() {
   drawTest(); window.scrollTo(0, 0);
 }
 ACT.ttsubmit = () => {
-  const left = tt.qs.filter((q, i) => tt.ans[i] == null || (Array.isArray(tt.ans[i]) && !tt.ans[i].length)).length;
+  const left = tt.qs.filter((q, i) => !ttHas(tt.ans[i])).length;
   if (left && ttConfirm !== true) { ttConfirm = true; ttRedrawKeepScroll(); return; }
   ttSubmit();
 };

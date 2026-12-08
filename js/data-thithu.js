@@ -176,3 +176,50 @@
   ] },
   ];
 })();
+
+// ============================================================
+// PHẦN 翻译 — DỊCH VIỆT → TRUNG (thêm vào cuối mỗi đề)
+// { vi, answers: các đáp án được chấp nhận, words: ô chữ gợi ý (có 1 từ gây nhiễu),
+//   need/avoid: lỗi hay gặp (giống data-luyendich.js), why: giải thích }
+// Chấm bằng bộ chấm của trang Luyện dịch: đạt từ 80 điểm trở lên thì tính là đúng.
+// ============================================================
+(function () {
+  const T = (vi, answers, words, why, need = [], avoid = []) => ({ sec: "dich", type: "trans", vi, answers, words, why, need, avoid });
+  const ADD = {
+    "t1-a": [
+      T("Tôi là học sinh.", ["我是学生"], ["我", "是", "学生", "很"], "A + 是 + B: 我是学生.", [["是", "Câu “A là B” dùng 是 (shì)."]], [["很", "Câu 是 nối hai danh từ, không dùng 很 (hěn)."]]),
+      T("Bạn tên là gì?", ["你叫什么名字", "你叫什么"], ["你", "叫", "什么", "名字", "吗"], "Hỏi tên: 你叫什么名字？", [["什么", "Hỏi “gì” dùng 什么 (shénme)."]], [["吗", "Câu đã có 什么 thì không thêm 吗 (ma)."]]),
+      T("Ngày mai tôi đi Bắc Kinh.", ["我明天去北京", "明天我去北京"], ["我", "明天", "去", "北京", "了"], "Thời gian (明天) đứng trước động từ: 我明天去北京.", [["明天", "Ngày mai: 明天 (míngtiān), đứng trước động từ."]], [["了", "Việc chưa xảy ra không dùng 了 (le)."]]),
+    ],
+    "t2-a": [
+      T("Hôm nay lạnh hơn hôm qua.", ["今天比昨天冷"], ["今天", "比", "昨天", "冷", "很"], "A + 比 + B + tính từ.", [["比", "So sánh hơn dùng 比 (bǐ)."]], [["很", "Câu so sánh với 比 không dùng 很 (hěn)."]]),
+      T("Tôi đã từng đi Trung Quốc.", ["我去过中国"], ["我", "去", "过", "中国", "了"], "Trải nghiệm “đã từng”: động từ + 过.", [["过", "“Đã từng” dùng 过 (guo) ngay sau động từ."]], [["了", "“Đã từng” dùng 过 (guo), không dùng 了 (le)."]]),
+      T("Mẹ đang nấu cơm.", ["妈妈正在做饭", "妈妈在做饭", "妈妈正在做饭呢", "妈妈在做饭呢"], ["妈妈", "正在", "做饭", "呢", "了"], "Đang làm: 正在 + động từ (+ 呢).", [["在", "“Đang” dùng 正在 / 在 (zhèngzài / zài) trước động từ."]], [["了", "Hành động đang diễn ra không dùng 了 (le)."]]),
+    ],
+    "t3-a": [
+      T("Tôi đã làm xong bài tập rồi.", ["我做完作业了", "我把作业做完了", "我作业做完了"], ["我", "把", "作业", "做完", "了", "被"], "Bổ ngữ kết quả 完 + 了; có thể dùng câu 把.", [["完", "“Xong” là bổ ngữ 完 (wán) sau động từ."]], [["被", "Câu chủ động, không dùng 被 (bèi)."]]),
+      T("Thời tiết ngày càng nóng.", ["天气越来越热了", "天气越来越热"], ["天气", "越来越", "热", "了", "很"], "越来越 + tính từ.", [["越来越", "“Ngày càng” là 越来越 (yuè lái yuè)."]], [["很", "Sau 越来越 không thêm 很 (hěn)."]]),
+      T("Nếu ngày mai không mưa, chúng ta sẽ đi leo núi.", ["如果明天不下雨我们就去爬山", "如果明天不下雨我们去爬山", "明天如果不下雨我们就去爬山"], ["如果", "明天不下雨", "我们", "就", "去爬山", "所以"], "如果…就…: nếu… thì…", [["如果", "“Nếu” là 如果 (rúguǒ), vế sau thường có 就 (jiù)."]], [["所以", "所以 (suǒyǐ) dùng cho quan hệ nhân quả, không dùng với 如果."]]),
+      T("Anh ấy vừa nghe nhạc vừa chạy bộ.", ["他一边听音乐一边跑步", "他一边跑步一边听音乐"], ["他", "一边", "听音乐", "一边", "跑步", "又"], "Hai hành động cùng lúc: 一边…一边…", [["一边", "Hai hành động cùng lúc dùng 一边…一边… (yìbiān)."]], [["又", "又…又… dùng cho tính chất; hành động cùng lúc dùng 一边…一边…"]]),
+    ],
+    "t4-a": [
+      T("Cô ấy không những biết hát mà còn biết nhảy.", ["她不但会唱歌而且会跳舞", "她不但会唱歌而且还会跳舞", "她不但会唱歌还会跳舞", "她不仅会唱歌而且会跳舞", "她不仅会唱歌还会跳舞"], ["她", "不但", "会唱歌", "而且", "会跳舞", "但是"], "不但…而且…: không những… mà còn…", [["不", "“Không những” là 不但 / 不仅 (búdàn / bùjǐn)."]], [["但是", "但是 (dànshì) là “nhưng”, sai nghĩa ở đây."]]),
+      T("Cho dù trời mưa, tôi cũng đi.", ["即使下雨我也去", "即使下雨我也要去", "就算下雨我也去", "就算下雨我也要去"], ["即使", "下雨", "我", "也", "去", "都"], "即使…也…: cho dù… cũng…", [["也", "Vế sau của 即使 (jíshǐ) dùng 也 (yě)."]]),
+      T("Ngay cả trẻ con cũng biết việc này.", ["连孩子都知道这件事", "连孩子也知道这件事", "这件事连孩子都知道", "这件事连孩子也知道"], ["连", "孩子", "都", "知道", "这件事", "甚至"], "连 + người/vật + 都/也 + động từ.", [["连", "“Ngay cả” là 连 (lián), đi với 都 / 也."]]),
+      T("Đã mệt rồi thì nghỉ ngơi đi.", ["既然累了就休息吧", "既然累了就休息一下吧", "你既然累了就休息吧", "既然你累了就休息吧"], ["既然", "累了", "就", "休息吧", "虽然"], "既然…就…: đã… thì…", [["既然", "“Đã… thì…” là 既然…就… (jìrán… jiù…)."]], [["虽然", "虽然 (suīrán) là “tuy”, sai nghĩa ở đây."]]),
+    ],
+    "t5-a": [
+      T("Một khi đã hứa thì phải làm được.", ["一旦答应了就要做到", "一旦答应了就一定要做到", "一旦答应了就得做到"], ["一旦", "答应了", "就", "要做到", "如果"], "一旦…就…: một khi… thì…", [["一旦", "“Một khi” là 一旦 (yídàn)."], ["答应", "Hứa, đồng ý: 答应 (dāying)."]], [["如果", "如果 (rúguǒ) là “nếu”; “một khi” dùng 一旦."]]),
+      T("Thay vì ngồi chờ, chi bằng tự mình làm.", ["与其坐着等不如自己做", "与其等着不如自己做", "与其坐着等不如自己动手", "与其等待不如自己做"], ["与其", "坐着等", "不如", "自己做", "宁可"], "与其 A 不如 B: thay vì A, chi bằng B.", [["与其", "Cặp 与其…不如… (yǔqí… bùrú…)."]], [["宁可", "宁可 (nìngkě) đi với 也不, không đi với 不如."]]),
+      T("Dù sao anh ấy cũng là người mới.", ["他毕竟是新人", "毕竟他是新人", "他毕竟是新来的"], ["他", "毕竟", "是", "新人", "竟然"], "毕竟: dù sao thì, suy cho cùng.", [["毕竟", "“Dù sao thì” là 毕竟 (bìjìng)."]], [["竟然", "竟然 (jìngrán) là “không ngờ”, sai nghĩa."]]),
+      T("Cùng với sự phát triển của kinh tế, cuộc sống ngày càng tốt hơn.", ["随着经济的发展生活越来越好", "随着经济的发展生活越来越好了", "随着经济的发展人们的生活越来越好", "随着经济的发展人们的生活越来越好了"], ["随着", "经济的发展", "生活", "越来越", "好", "因为"], "随着 + sự thay đổi, + kết quả.", [["随着", "“Cùng với (sự thay đổi)” là 随着 (suízhe)."]], [["因为", "因为 (yīnwèi) là “vì”, không diễn tả “cùng với”."]]),
+    ],
+    "t6-a": [
+      T("Mặc dù rất khó, anh ấy vẫn không bỏ cuộc.", ["尽管很难他仍然没有放弃", "尽管很难他还是没有放弃", "尽管很难他还是不放弃", "尽管很难他仍然不放弃", "尽管很难他也没有放弃"], ["尽管", "很难", "他", "仍然", "没有放弃", "所以"], "尽管…仍然/还是…: mặc dù… vẫn…", [["尽管", "“Mặc dù” (trang trọng) là 尽管 (jǐnguǎn)."], ["放弃", "Bỏ cuộc: 放弃 (fàngqì)."]], [["所以", "Câu nhượng bộ không dùng 所以 (suǒyǐ)."]]),
+      T("Tiền đương nhiên quan trọng, nhưng sức khoẻ quan trọng hơn.", ["钱固然重要但健康更重要", "钱固然重要但是健康更重要", "钱固然重要可是健康更重要"], ["钱", "固然", "重要", "但", "健康", "更重要"], "固然…但…: thừa nhận một ý rồi chuyển sang ý chính.", [["固然", "“Đương nhiên… nhưng…” là 固然…但… (gùrán)."], ["更", "“Quan trọng hơn” là 更重要 (gèng zhòngyào)."]]),
+      T("Ý kiến của chuyên gia chưa chắc đã đúng.", ["专家的意见未必正确", "专家的意见未必对", "专家的看法未必正确", "专家的看法未必对", "专家的意见不一定正确", "专家的意见不见得正确"], ["专家的意见", "未必", "正确", "必然"], "未必 = chưa chắc.", [["未必", "“Chưa chắc” là 未必 (wèibì) hoặc 不见得."]], [["必然", "必然 (bìrán) là “tất yếu”, ngược nghĩa."]]),
+      T("Xét tình hình hiện tại, chúng ta nên điều chỉnh kế hoạch.", ["鉴于目前的情况我们应该调整计划", "鉴于现在的情况我们应该调整计划", "鉴于目前的情况我们应当调整计划", "鉴于目前的情况我们需要调整计划"], ["鉴于", "目前的情况", "我们", "应该", "调整计划"], "鉴于 + tình hình, + đề xuất / quyết định.", [["鉴于", "“Xét thấy” (văn bản) là 鉴于 (jiànyú)."], ["调整", "Điều chỉnh: 调整 (tiáozhěng)."]]),
+    ],
+  };
+  for (const t of window.MOCKTESTS || []) if (ADD[t.id]) { t.qs.push(...ADD[t.id]); t.minutes += ADD[t.id].length * 2; }
+})();
