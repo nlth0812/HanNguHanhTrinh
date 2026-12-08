@@ -517,3 +517,24 @@ b.lvtag{color:var(--red)}
 .ks-wchip small{font-size:11px}
 .ks-wchip:hover{background:var(--red-soft)}
 .ks-zh .miss{cursor:pointer}
+
+/* ---------- 30. Shadowing ---------- */
+.sh-intro{margin-bottom:14px}
+.sh-lessons{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px;margin-top:12px}
+.sh-lesson{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:10px 14px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font:inherit;cursor:pointer;text-align:left}
+.sh-lesson .hz{font-size:20px}
+.sh-lesson small{color:var(--mute);font-size:13px}
+.sh-lesson:hover{border-color:var(--red)}
+.sh-lesson.on{border-color:var(--red);background:var(--red-soft)}
+.sh-bar{margin-bottom:14px}
+.sh-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.sh-step{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1.5px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);font:inherit;cursor:pointer;text-align:left}
+.sh-step b{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--card);border:1.5px solid var(--line);font-size:14px}
+.sh-step span{display:flex;flex-direction:column;font-weight:700;font-size:15px}
+.sh-step small{font-weight:400;color:var(--mute);font-size:12px}
+.sh-step.on{border-color:var(--red);background:var(--red-soft)}
+.sh-step.on b{background:var(--red);border-color:var(--red);color:#fff}
+.sh-phase b{color:var(--red)}
+.sh-item.speaking{border-color:#2e9d57;background:color-mix(in srgb,#2e9d57 12%,var(--card))}
+.sh-hidden{font-size:22px;letter-spacing:2px;color:var(--mute)}
+@media(max-width:720px){.sh-steps{grid-template-columns:1fr}}

@@ -23,3 +23,8 @@ Mỗi lần đẩy code lên nhánh `main`, GitHub Actions (`.github/workflows/f
 - `firestore.rules` → luật Firestore (sửa luật trong file này, không sửa trên Console)
 
 Khoá service account của Firebase chỉ nằm trong **GitHub → Settings → Secrets and variables → Actions → `FIREBASE_SERVICE_ACCOUNT`**.
+
+## Shadowing (Luyện tập → 影 Shadowing)
+- Dữ liệu bài: `js/data-shadowing.js` (12 bài, HSK 1–6, mỗi bài 7 câu, có pinyin + nghĩa).
+- 3 bước: ① Nghe hiểu ② Nhại có chữ ③ Nhại không chữ. Bước ②③ tự chạy: đọc mẫu → bật micro → chấm → câu sau.
+- Điểm cao nhất của từng câu lưu ở `shBest` (đồng bộ cùng tiến độ).
