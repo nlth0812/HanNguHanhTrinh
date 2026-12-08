@@ -16,7 +16,6 @@
   const snoozed = () => { try { return Date.now() - Number(localStorage.getItem(KEY) || 0) < 14 * 864e5; } catch (e) { return false; } };
   const ua = navigator.userAgent;
   const isIOS = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-  const isSafari = isIOS && /Safari/.test(ua) && !/CriOS|FxiOS|EdgiOS/.test(ua);
   let deferred = null;
 
   function bar(html) {
@@ -46,8 +45,15 @@
   });
   window.addEventListener("appinstalled", () => { const el = document.getElementById("installbar"); if (el) el.remove(); });
 
-  // iPhone/iPad: Safari không có nút cài tự động → hướng dẫn (đợi người dùng dùng web một lúc rồi mới hiện)
-  if (isSafari && !isApp) setTimeout(() => {
-    bar(`<b>Cài app lên iPhone</b><span>Bấm nút <b>Chia sẻ</b> <svg viewBox="0 0 24 24" width="16" height="16" style="vertical-align:-3px;fill:none;stroke:currentColor;stroke-width:2"><path d="M12 3v12M8 7l4-4 4 4M5 12v8h14v-8"/></svg> ở thanh Safari, chọn <b>“Thêm vào MH chính”</b>.</span>`);
-  }, 20000);
+  // iPhone/iPad: không có nút cài tự động → hướng dẫn theo từng trình duyệt (iOS 16.4+ cài được cả trên Chrome, Edge)
+  if (isIOS && !isApp) setTimeout(() => {
+    const share = `<svg viewBox="0 0 24 24" width="16" height="16" style="vertical-align:-3px;fill:none;stroke:currentColor;stroke-width:2"><path d="M12 3v12M8 7l4-4 4 4M5 12v8h14v-8"/></svg>`;
+    const add = `chọn <b>“Thêm vào MH chính”</b> (Add to Home Screen) → <b>Thêm</b>.`;
+    let how;
+    if (/CriOS/.test(ua)) how = `Bấm nút <b>Chia sẻ</b> ${share} ở <b>góc trên bên phải</b> thanh địa chỉ Chrome, kéo xuống rồi ${add}`;
+    else if (/EdgiOS/.test(ua)) how = `Bấm nút <b>Chia sẻ</b> ${share} (hoặc menu ⋯) của Edge, rồi ${add}`;
+    else if (/FxiOS/.test(ua)) how = `Bấm menu ☰ → <b>Chia sẻ</b> ${share}, rồi ${add} Nếu không thấy, hãy mở web bằng Safari.`;
+    else how = `Bấm nút <b>Chia sẻ</b> ${share} ở thanh Safari, kéo xuống rồi ${add}`;
+    bar(`<b>Cài app lên ${/iPad/.test(ua) || navigator.maxTouchPoints > 1 && !/iPhone/.test(ua) ? "iPad" : "iPhone"}</b><span>${how}</span>`);
+  }, 4000);
 })();

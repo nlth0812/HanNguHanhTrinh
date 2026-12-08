@@ -43,7 +43,7 @@ Khoá service account của Firebase chỉ nằm trong **GitHub → Settings →
 ## Cài thành app trên điện thoại (PWA)
 - `manifest.webmanifest`: tên app, màu, biểu tượng (thư mục `icons/`, vẽ lại từ logo 汉), lối tắt Từ vựng / Vẽ chữ / Thi thử.
 - `sw.js` (service worker): file của web luôn lấy bản mới nhất khi có mạng; mất mạng thì mở bản đã lưu. Thư viện CDN (phông, Firebase SDK, pinyin-pro, Hanzi Writer) được lưu lại. Thêm file JS mới → thêm vào `APP_FILES` và tăng `VERSION`.
-- `js/pwa.js`: đăng ký service worker + thanh gợi ý "Cài app" (Android/máy tính) hoặc hướng dẫn "Thêm vào MH chính" (iPhone Safari). Bấm "Để sau" thì 14 ngày không hiện lại.
+- `js/pwa.js`: đăng ký service worker + thanh gợi ý "Cài app" (Android/máy tính) hoặc hướng dẫn "Thêm vào MH chính" (iPhone: Safari, Chrome, Edge). Bấm "Để sau" thì 14 ngày không hiện lại.
 - Cách cài: Android (Chrome) bấm "Cài app" hoặc ⋮ → Cài đặt ứng dụng; iPhone (Safari) bấm Chia sẻ → Thêm vào MH chính.
 
 ## Vẽ chữ & luyện viết (Dịch → 写 Vẽ chữ & luyện viết, trang `#ve`)
