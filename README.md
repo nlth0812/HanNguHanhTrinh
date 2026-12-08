@@ -35,3 +35,7 @@ Khoá service account của Firebase chỉ nằm trong **GitHub → Settings →
 - `js/data-nguphap-them.js`: ngữ pháp HSK 1 (13 điểm) + thêm cho HSK 2–6.
 - `js/data-luyendich-them.js`, `js/data-luyendoc-them.js`: thêm bài dịch (HSK 3–6) và bài đọc (HSK 1–6).
 - Ôn từ có 4 dạng: Chữ → Nghĩa, Nghĩa → Chữ, Nghe → Chọn từ, Điền từ vào câu.
+
+## Bộ gõ Pinyin & phần nghe Thi thử
+- Bộ gõ Pinyin (cuối `js/app.js`, mục 14): tự bật ở mọi ô `lang="zh"` và ô phân tích bộ thủ. Gõ pinyin không dấu → chọn bằng số 1–9, phím cách hoặc Enter; gõ tắt chữ cái đầu (nh → 你好); ü gõ v. Có nút 拼 Bật/Tắt (nhớ trong trình duyệt). Từ điển lấy từ từ vựng HSK 1–6 của app.
+- Phần nghe Thi thử: mỗi đề HSK 1–4 chỉ còn 2 câu Đúng/Sai, còn lại là câu chọn đáp án.

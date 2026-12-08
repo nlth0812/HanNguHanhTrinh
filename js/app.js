@@ -898,7 +898,7 @@ function drawTranslate() {
   $("#pbox").innerHTML = `
     <p class="muted" style="margin:0">Câu ${(tPos % items.length) + 1}/${items.length} · Dịch sang tiếng Trung</p>
     <p class="prompt">${esc(item.vi)}</p>
-    <input type="text" id="tin" class="answer-input" lang="zh" placeholder="Gõ chữ Hán hoặc bấm các từ bên dưới" value="${esc(tInput)}" autocomplete="off" ${r ? "disabled" : ""}>
+    <input type="text" id="tin" class="answer-input" lang="zh" placeholder="Gõ pinyin (vd: nihao) hoặc bấm các từ bên dưới" value="${esc(tInput)}" autocomplete="off" ${r ? "disabled" : ""}>
     ${r ? "" : `<div class="row" style="margin-top:10px">${shuffle(item.words).map((w) => `<button class="tile" data-act="tadd" data-w="${esc(w)}">${esc(w)}</button>`).join("")}</div>`}
     ${tHint && !r ? `<div class="feedback good"><b>Gợi ý</b><p>${esc(item.need[0]?.[1] || "Chú ý trật tự: chủ ngữ + thời gian + động từ + tân ngữ.")}</p></div>` : ""}
     <div class="row" style="margin-top:14px">
@@ -1860,7 +1860,7 @@ function ttQHTML(q, i) {
   if (q.type === "trans") {
     body += `<p class="tt-q" style="font-weight:400;margin-bottom:4px">Dịch câu sau sang tiếng Trung:</p><p class="prompt tt-vi">${esc(q.vi)}</p>`;
     if (!show) {
-      body += `<input type="text" class="answer-input tt-in" data-i="${i}" lang="zh" placeholder="Gõ chữ Hán hoặc bấm các từ gợi ý bên dưới" value="${esc(ans || "")}" autocomplete="off">
+      body += `<input type="text" class="answer-input tt-in" data-i="${i}" lang="zh" placeholder="Gõ pinyin (vd: nihao) hoặc bấm các từ gợi ý bên dưới" value="${esc(ans || "")}" autocomplete="off">
         <div class="row" style="margin-top:8px">${tt.order[i].map((j) => `<button class="tile" data-act="tttile" data-i="${i}" data-w="${esc(q.words[j])}">${esc(q.words[j])}</button>`).join("")}
         ${ttHas(ans) ? `<button class="btn sm ghost" data-act="ttclear" data-i="${i}">↺ Xoá</button>` : ""}</div>
         <p class="muted" style="font-size:13px;margin:6px 0 0">Các ô chữ chỉ là gợi ý, có 1 từ gây nhiễu. Đạt từ ${TT_PASS_TR} điểm được tính là đúng.</p>`;
@@ -2771,4 +2771,200 @@ else {
   renderAuth("loading");
   onAuthStateChanged(fbAuth, (u) => (u ? onLogin(u) : onLogout()));
 }
+
+// ---------- 14. BỘ GÕ PINYIN (gõ pinyin không dấu → gợi ý chữ Hán) ----------
+// Dùng cho mọi ô nhập tiếng Trung (lang="zh") và ô phân tích bộ thủ. Từ điển lấy từ toàn bộ
+// từ vựng HSK 1–6 trong app (không cần mạng): ~5.700 từ + ~1.900 chữ đơn tách từ các từ đó.
+// Cách gõ: nihao → 你好 · bấm số 1–9 hoặc phím cách (chọn gợi ý đầu) · Enter = chọn gợi ý đầu.
+// Gõ tắt chữ cái đầu cũng được: nh → 你好. Âm ü gõ bằng v: lv → 绿.
+const IME_KEY = "hnht-ime";
+let imeOn = (() => { try { return localStorage.getItem(IME_KEY) !== "0"; } catch (e) { return true; } })();
+const PY_SYL = new Set(("a ai an ang ao ba bai ban bang bao bei ben beng bi bian biao bie bin bing bo bu ca cai can cang cao ce cen ceng cha chai chan chang chao che chen cheng chi chong chou chu chua chuai chuan chuang chui chun chuo ci cong cou cu cuan cui cun cuo da dai dan dang dao de dei den deng di dia dian diao die ding diu dong dou du duan dui dun duo e ei en eng er fa fan fang fei fen feng fo fou fu ga gai gan gang gao ge gei gen geng gong gou gu gua guai guan guang gui gun guo ha hai han hang hao he hei hen heng hong hou hu hua huai huan huang hui hun huo ji jia jian jiang jiao jie jin jing jiong jiu ju juan jue jun ka kai kan kang kao ke kei ken keng kong kou ku kua kuai kuan kuang kui kun kuo la lai lan lang lao le lei leng li lia lian liang liao lie lin ling liu lo long lou lu lv luan lve lun luo ma mai man mang mao me mei men meng mi mian miao mie min ming miu mo mou mu na nai nan nang nao ne nei nen neng ni nian niang niao nie nin ning niu nong nou nu nv nuan nve nuo o ou pa pai pan pang pao pei pen peng pi pian piao pie pin ping po pou pu qi qia qian qiang qiao qie qin qing qiong qiu qu quan que qun ran rang rao re ren reng ri rong rou ru rua ruan rui run ruo sa sai san sang sao se sen seng sha shai shan shang shao she shei shen sheng shi shou shu shua shuai shuan shuang shui shun shuo si song sou su suan sui sun suo ta tai tan tang tao te teng ti tian tiao tie ting tong tou tu tuan tui tun tuo wa wai wan wang wei wen weng wo wu xi xia xian xiang xiao xie xin xing xiong xiu xu xuan xue xun ya yan yang yao ye yi yin ying yo yong you yu yuan yue yun za zai zan zang zao ze zei zen zeng zha zhai zhan zhang zhao zhe zhei zhen zheng zhi zhong zhou zhu zhua zhuai zhuan zhuang zhui zhun zhuo zi zong zou zu zuan zui zun zuo").split(" "));
+// Pinyin có dấu → không dấu, ü viết thành v
+const pyPlain = (s) => String(s).toLowerCase().normalize("NFD").replace(/ü/g, "v").replace(/[̀-ͯ]/g, "").replace(/ü/g, "v");
+// Tách pinyin liền thành âm tiết (ít âm tiết nhất, ưu tiên âm dài): "xiexie" → ["xie","xie"]
+function pySplit(s) {
+  const out = [];
+  for (const part of pyPlain(s).split(/[\s'’\-·]+/).filter(Boolean)) {
+    const n = part.length, best = Array(n + 1).fill(null); best[0] = [];
+    for (let i = 0; i < n; i++) {
+      if (!best[i]) continue;
+      for (let L = Math.min(6, n - i); L >= 1; L--) {
+        const syl = part.slice(i, i + L);
+        if (!PY_SYL.has(syl) && !(syl === "r" && i + L === n)) continue;   // "r" cuối = 儿化 (yidianr)
+        if (!best[i + L] || best[i + L].length > best[i].length + 1) best[i + L] = best[i].concat(syl);
+      }
+    }
+    if (!best[n]) return null;
+    out.push(...best[n]);
+  }
+  return out;
+}
+// ~400 chữ thông dụng nhất (xếp theo tần suất) để xếp gợi ý chữ đơn cho tự nhiên: shi → 是 trước 时
+const IME_FREQ = new Map([...new Set("的一是不了人我在有他这中大来上个国到说们为子和你地出道也时年得就那要下以生会自着去之过家学对可她里后小么心多天而能好都然没日于起还发成事只作当想看文无开手十用主行方又如前所本见经头面公同三已老从动两长知民样现分将外但身些与高意进把法此实回二理美点月明其种声全工己话儿者向情部正名定女问力机给等几很业最间新什打便位因重被走电四第门相次东海口使教西再平真听世气信北少关并内加化由却代产入先山五太水万市眼体别处总才场师书比住员九笑性通目报立马命张活难神数件安表原车白应路期叫死常提感金何更反合放做系计或司利受光王果亲界及今京务制解各任至清物台象记边共风干接它许八特觉望直服毛林题建南度统色字请交爱让认算论百吃义科怎元社术结六功指思非流每青管夫连远资队跟带花快条院变联言权往展该领传近留红治决周保达办运半候七必城父强步完深区即求品转量空众技轻程告江语英基满式李息写呢识极令黄德收脸钱倒未持取设始版双历越史商千片容研像找友孩站广改议形委早房音火际则首单据导影失拿网香似专石若兵弟谁校读志飞观争究包组造落视济喜离虽坏兴切团夜够诉喝")].map((c, i) => [c, i]));
+let IME_IDX = null;                                      // Map: pinyin không dấu → danh sách { h, r (độ phổ biến) }
+const IME_RANK = { "3.0-1": 0, "1": 0, "3.0-2": 1, "2": 1, "3.0-3": 2, "3.0-4": 3, "3.0-5": 4, "3.0-6": 5 };
+function imeBuild() {
+  if (IME_IDX) return;
+  if (!DICT) buildDict();
+  const words = new Map(), ini = new Map(), chars = new Map();
+  const add = (m, k, h, r) => { if (!m.has(k)) m.set(k, new Map()); const x = m.get(k); if (!x.has(h) || x.get(h) > r) x.set(h, r); };
+  for (const e of DICT) {
+    if (!/^[一-鿿]+$/.test(e.h)) continue;
+    const r = IME_RANK[e.lk] ?? 6, syl = pySplit(e.p);
+    add(words, pyPlain(e.p).replace(/[^a-z]/g, ""), e.h, r);
+    if (!syl) continue;
+    const hz = [...e.h];
+    if (hz.length > 1) add(ini, syl.map((x) => x[0]).join(""), e.h, r);
+    // Ghép từng chữ với âm tiết của nó (儿化: chữ 儿 ứng với "r")
+    if (syl.length === hz.length) hz.forEach((c, i) => {
+      const cs = syl[i] === "r" ? "er" : syl[i];
+      const cur = chars.get(cs) || new Map(); chars.set(cs, cur);
+      const o = cur.get(c) || { r: 9, n: 0 }; o.r = Math.min(o.r, r); o.n++; cur.set(c, o);
+    });
+  }
+  const sort = (m) => [...m.entries()].sort((a, b) => a[1] - b[1] || a[0].length - b[0].length).map(([h]) => h);
+  IME_IDX = { words: new Map(), ini: new Map(), chars: new Map() };
+  for (const [k, m] of words) IME_IDX.words.set(k, sort(m));
+  for (const [k, m] of ini) IME_IDX.ini.set(k, sort(m));
+  // Chữ đơn: chữ thông dụng (IME_FREQ) trước, sau đó theo cấp HSK thấp → cao, rồi số từ chứa chữ đó
+  const fr = (c) => IME_FREQ.has(c) ? IME_FREQ.get(c) : 1000;
+  for (const [k, m] of chars) IME_IDX.chars.set(k, [...m.entries()].sort((a, b) => fr(a[0]) - fr(b[0]) || a[1].r - b[1].r || b[1].n - a[1].n).map(([h]) => h));
+  IME_IDX.wrank = new Map();
+  for (const [, m] of words) for (const [h, r] of m) if (!IME_IDX.wrank.has(h) || IME_IDX.wrank.get(h) > r) IME_IDX.wrank.set(h, r);
+  IME_IDX.keys = [...IME_IDX.words.keys()];
+}
+// Ghép cả chuỗi pinyin thành câu "tự nhiên nhất": chọn cách tách ít "chi phí" nhất,
+// từ HSK cấp thấp và chữ thông dụng rẻ hơn (woshixuesheng → 我是学生 chứ không phải 卧室学生)
+const imeCharCost = (c) => { const f = IME_FREQ.get(c); return f == null ? 1.1 : f < 100 ? 0.6 : f < 250 ? 0.75 : 0.9; };
+function imeSentence(buf) {
+  const n = buf.length, best = Array(n + 1).fill(null); best[0] = { cost: 0, parts: [] };
+  for (let i = 0; i < n; i++) {
+    if (!best[i]) continue;
+    for (let L = 1; L <= Math.min(14, n - i); L++) {
+      const key = buf.slice(i, i + L), opts = [];
+      const w = (IME_IDX.words.get(key) || []).find((h) => [...h].length > 1);
+      if (w) opts.push([w, 1 + 0.2 * (IME_IDX.wrank.get(w) ?? 5)]);
+      const c = (IME_IDX.chars.get(key) || [])[0];
+      if (c) opts.push([c, imeCharCost(c)]);
+      for (const [h, cost] of opts) {
+        const tot = best[i].cost + cost;
+        if (!best[i + L] || tot < best[i + L].cost) best[i + L] = { cost: tot, parts: best[i].parts.concat(h) };
+      }
+    }
+  }
+  return best[n] ? best[n].parts : null;
+}
+// Gợi ý cho chuỗi pinyin đang gõ. consume = số chữ cái được thay (phần còn lại gõ tiếp)
+function imeCands(buf) {
+  imeBuild();
+  const out = [], seen = new Set();
+  const push = (h, consume) => { if (!seen.has(h)) { seen.add(h); out.push({ h, consume }); } };
+  const n = buf.length;
+  const sent = imeSentence(buf);
+  if (sent && sent.length > 1) push(sent.join(""), n);                                // 0. cả câu ghép sẵn
+  (IME_IDX.words.get(buf) || []).forEach((h) => [...h].length > 1 && push(h, n));   // 1. từ khớp đúng
+  (IME_IDX.chars.get(buf) || []).forEach((h) => push(h, n));                         // 2. chữ đơn khớp đúng
+  (IME_IDX.words.get(buf) || []).forEach((h) => push(h, n));
+  if (n >= 2 && !/[aeiouv]/.test(buf)) (IME_IDX.ini.get(buf) || []).forEach((h) => push(h, n));   // 3. gõ tắt: nh → 你好
+  for (let L = n - 1; L >= 1 && out.length < 40; L--) {                              // 4. khớp phần đầu, phần sau gõ tiếp
+    const pre = buf.slice(0, L);
+    if (!PY_SYL.has(pre) && !IME_IDX.words.has(pre)) continue;
+    (IME_IDX.words.get(pre) || []).forEach((h) => [...h].length > 1 && push(h, L));
+    (IME_IDX.chars.get(pre) || []).forEach((h) => push(h, L));
+  }
+  if (n >= 2 && out.length < 40)                                                     // 5. từ bắt đầu bằng phần đang gõ
+    for (const k of IME_IDX.keys) { if (k.length > n && k.startsWith(buf)) IME_IDX.words.get(k).forEach((h) => push(h, n)); if (out.length >= 40) break; }
+  return out;
+}
+
+const imeTarget = (el) => el && el.matches && el.matches('input[lang="zh"], textarea[lang="zh"], #azq') && !el.disabled && !el.readOnly;
+let imeEl = null, imeBuf = "", imeStart = 0, imeList = [], imePage = 0;
+const imeBar = document.createElement("div");
+imeBar.className = "ime-bar"; imeBar.hidden = true; imeBar.setAttribute("role", "listbox"); imeBar.setAttribute("aria-label", "Gợi ý chữ Hán");
+document.body.appendChild(imeBar);
+function imeScan() {                                        // tìm đoạn chữ cái latinh ngay trước con trỏ
+  const el = imeEl; if (!el) return;
+  const pos = el.selectionStart ?? el.value.length;
+  const m = el.value.slice(0, pos).match(/[a-zA-Z]+$/);
+  imeBuf = m && imeOn ? m[0].toLowerCase() : "";
+  imeStart = pos - (m ? m[0].length : 0);
+  imeList = imeBuf ? imeCands(imeBuf) : [];
+  imePage = 0;
+}
+function imeDraw() {
+  if (!imeEl) { imeBar.hidden = true; return; }
+  const page = imeList.slice(imePage * 9, imePage * 9 + 9);
+  imeBar.innerHTML = `<button type="button" class="ime-tog ${imeOn ? "on" : ""}" data-ime="toggle" title="Bật/tắt bộ gõ Pinyin">拼 ${imeOn ? "Bật" : "Tắt"}</button>
+    ${!imeOn ? `<span class="ime-hint">Bật để gõ pinyin ra chữ Hán</span>`
+      : !imeBuf ? `<span class="ime-hint">Gõ pinyin không dấu, vd <b>nihao</b> → 你好 · <b>nh</b> → 你好 · ü gõ <b>v</b></span>`
+      : `<span class="ime-buf">${esc(imeBuf)}</span>
+        ${page.length ? page.map((c, j) => `<button type="button" class="ime-c" data-ime="${imePage * 9 + j}"><small>${j + 1}</small><span class="hz">${esc(c.h)}</span></button>`).join("")
+          : `<span class="ime-hint">Không có gợi ý — thử gõ tiếp hoặc gõ âm khác</span>`}
+        ${imeList.length > 9 ? `<button type="button" class="ime-pg" data-ime="prev" ${imePage ? "" : "disabled"} aria-label="Trang trước">‹</button><button type="button" class="ime-pg" data-ime="next" ${(imePage + 1) * 9 < imeList.length ? "" : "disabled"} aria-label="Trang sau">›</button>` : ""}`}`;
+  imeBar.hidden = false;
+  const r = imeEl.getBoundingClientRect(), h = imeBar.offsetHeight, vh = window.visualViewport ? window.visualViewport.height : innerHeight;
+  const below = r.bottom + 6 + h <= vh;
+  imeBar.style.top = Math.max(4, below ? r.bottom + 6 : r.top - h - 6) + "px";
+  imeBar.style.left = Math.max(4, Math.min(r.left, innerWidth - imeBar.offsetWidth - 4)) + "px";
+}
+function imePick(k) {
+  const c = imeList[k], el = imeEl; if (!c || !el) return;
+  const end = imeStart + imeBuf.length;
+  const rest = imeBuf.slice(c.consume);
+  el.value = el.value.slice(0, imeStart) + c.h + rest + el.value.slice(end);
+  const caret = imeStart + c.h.length + rest.length;
+  el.setSelectionRange(caret, caret);
+  el.dispatchEvent(new Event("input", { bubbles: true }));    // để app cập nhật bài làm
+  el.focus();
+}
+document.addEventListener("focusin", (e) => {
+  if (!imeTarget(e.target)) return;
+  imeEl = e.target;
+  if (imeOn) { imeEl.setAttribute("autocapitalize", "off"); imeEl.setAttribute("autocorrect", "off"); imeEl.spellcheck = false; }
+  imeScan(); imeDraw();
+});
+document.addEventListener("focusout", () => setTimeout(() => {
+  if (!imeTarget(document.activeElement) && !imeBar.contains(document.activeElement)) { imeEl = null; imeBar.hidden = true; }
+}, 150));
+document.addEventListener("input", (e) => {
+  if (e.target !== imeEl || !imeOn) return;
+  // Phím cách hoặc số 1–9 ngay sau pinyin: chọn gợi ý (dùng được cả bàn phím điện thoại)
+  const d = e.data, el = imeEl;
+  if (e.inputType === "insertText" && d && /^[ 1-9]$/.test(d)) {
+    const pos = el.selectionStart, before = el.value.slice(0, pos - 1), m = before.match(/[a-zA-Z]+$/);
+    if (m) {
+      const list = imeCands(m[0].toLowerCase()), k = d === " " ? 0 : imePage * 9 + Number(d) - 1;
+      if (list[k]) {
+        el.value = before + el.value.slice(pos);               // bỏ ký tự vừa gõ
+        el.setSelectionRange(pos - 1, pos - 1);
+        imeScan(); imeList = list; imePick(k); imeScan(); imeDraw();
+        e.stopImmediatePropagation();
+        return;
+      }
+    }
+  }
+  imeScan(); imeDraw();
+}, true);
+document.addEventListener("keydown", (e) => {
+  if (e.target !== imeEl || !imeOn || !imeBuf || e.isComposing) return;
+  if (e.key === "Enter" && imeList.length) { e.preventDefault(); e.stopImmediatePropagation(); imePick(0); imeScan(); imeDraw(); }
+  else if ((e.key === "=" || e.key === "PageDown") && (imePage + 1) * 9 < imeList.length) { e.preventDefault(); imePage++; imeDraw(); }
+  else if ((e.key === "-" || e.key === "PageUp") && imePage) { e.preventDefault(); imePage--; imeDraw(); }
+  else if (e.key === "Escape") { imeBar.hidden = true; }
+}, true);
+document.addEventListener("selectionchange", () => { if (imeEl && document.activeElement === imeEl) { const b = imeBuf; imeScan(); if (b !== imeBuf) imeDraw(); } });
+imeBar.addEventListener("mousedown", (e) => e.preventDefault());   // giữ con trỏ trong ô nhập
+imeBar.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-ime]"); if (!b || !imeEl) return;
+  const v = b.dataset.ime;
+  if (v === "toggle") { imeOn = !imeOn; try { localStorage.setItem(IME_KEY, imeOn ? "1" : "0"); } catch (er) {} imeScan(); imeDraw(); imeEl.focus(); toast(imeOn ? "Đã bật bộ gõ Pinyin" : "Đã tắt bộ gõ Pinyin"); return; }
+  if (v === "prev") { imePage--; imeDraw(); return; }
+  if (v === "next") { imePage++; imeDraw(); return; }
+  imePick(+v); imeScan(); imeDraw();
+});
+window.addEventListener("scroll", () => imeEl && !imeBar.hidden && imeDraw(), { passive: true });
+window.addEventListener("resize", () => imeEl && imeDraw());
+if (window.visualViewport) visualViewport.addEventListener("resize", () => imeEl && imeDraw());
+
 }

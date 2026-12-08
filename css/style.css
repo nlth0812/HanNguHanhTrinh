@@ -607,3 +607,16 @@ b.lvtag{color:var(--red)}
 @media(min-width:821px) and (max-width:1320px){.nav a{padding:0 10px}.nav{gap:2px}}
 @media(min-width:821px) and (max-width:1120px){.brand>span:last-child{display:none}}
 .tt-vi{font-size:20px;margin:0 0 10px}
+
+/* ---------- 33. Bộ gõ Pinyin ---------- */
+.ime-bar{position:fixed;z-index:60;display:flex;flex-wrap:wrap;align-items:center;gap:4px;max-width:min(640px,calc(100vw - 8px));padding:6px;background:var(--card);border:1.5px solid var(--line);border-radius:14px;box-shadow:0 10px 28px rgba(0,0,0,.16);font-size:14px}
+.ime-tog{border:1.5px solid var(--line);background:var(--bg);color:var(--mute);border-radius:999px;padding:4px 10px;font:inherit;font-weight:700;cursor:pointer}
+.ime-tog.on{background:var(--red);border-color:var(--red);color:#fff}
+.ime-hint{color:var(--mute);padding:0 6px;font-size:13px}
+.ime-buf{font-weight:700;color:var(--red);padding:0 6px;letter-spacing:.5px}
+.ime-c{display:inline-flex;align-items:baseline;gap:3px;border:0;background:none;padding:4px 8px;border-radius:9px;color:var(--ink);font:inherit;cursor:pointer}
+.ime-c small{color:var(--mute);font-size:11px}
+.ime-c .hz{font-size:20px}
+.ime-c:hover,.ime-c:first-of-type{background:var(--red-soft)}
+.ime-pg{border:1.5px solid var(--line);background:var(--card);border-radius:8px;width:28px;height:28px;font-weight:700;cursor:pointer;color:var(--ink)}
+.ime-pg:disabled{opacity:.35}
