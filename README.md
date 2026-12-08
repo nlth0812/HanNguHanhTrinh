@@ -28,3 +28,10 @@ Khoá service account của Firebase chỉ nằm trong **GitHub → Settings →
 - Dữ liệu bài: `js/data-shadowing.js` (12 bài, HSK 1–6, mỗi bài 7 câu, có pinyin + nghĩa).
 - 3 bước: ① Nghe hiểu ② Nhại có chữ ③ Nhại không chữ. Bước ②③ tự chạy: đọc mẫu → bật micro → chấm → câu sau.
 - Điểm cao nhất của từng câu lưu ở `shBest` (đồng bộ cùng tiến độ).
+
+## Cập nhật nội dung (Podcast, Thi thử, bổ sung bài)
+- `js/data-podcast.js`: 8 tập podcast (2 người dẫn 小美/大伟, 3 trình độ) + 6 bài shadowing mới. Trong tab Shadowing chọn "🎙 Podcast"; có chế độ nhập vai.
+- `js/data-thithu.js`: đề thi thử HSK 1–6 (trang `#thithu`). Đáp án được xáo thứ tự mỗi lần làm; "Xem đáp án" từng câu thì câu đó không tính điểm.
+- `js/data-nguphap-them.js`: ngữ pháp HSK 1 (13 điểm) + thêm cho HSK 2–6.
+- `js/data-luyendich-them.js`, `js/data-luyendoc-them.js`: thêm bài dịch (HSK 3–6) và bài đọc (HSK 1–6).
+- Ôn từ có 4 dạng: Chữ → Nghĩa, Nghĩa → Chữ, Nghe → Chọn từ, Điền từ vào câu.
