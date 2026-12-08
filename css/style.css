@@ -620,3 +620,52 @@ b.lvtag{color:var(--red)}
 .ime-c:hover,.ime-c:first-of-type{background:var(--red-soft)}
 .ime-pg{border:1.5px solid var(--line);background:var(--card);border-radius:8px;width:28px;height:28px;font-weight:700;cursor:pointer;color:var(--ink)}
 .ime-pg:disabled{opacity:.35}
+
+/* ---------- PWA: thanh gợi ý "Cài app" ---------- */
+.installbar{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:30;display:flex;align-items:center;gap:12px;width:min(560px,calc(100vw - 24px));padding:12px 14px;background:var(--card);border:1.5px solid var(--line);border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.18)}
+.installbar img{border-radius:10px;flex:none}
+.installbar .ib-text{flex:1;min-width:0;display:flex;flex-direction:column;font-size:14px;line-height:1.4}
+.installbar .ib-text b{font-size:15px}
+.installbar .ib-btns{display:flex;gap:6px;flex:none}
+@media(max-width:820px){.installbar{bottom:calc(84px + env(safe-area-inset-bottom))}}
+@media(max-width:460px){.installbar{flex-wrap:wrap}.installbar .ib-btns{width:100%;justify-content:flex-end}}
+
+/* ---------- Vẽ chữ & luyện viết (trang #ve) ---------- */
+.ve-grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:16px;align-items:start}
+.ve-left{display:flex;flex-direction:column;gap:12px}
+.ve-pad.tian{--s:min(100%,340px);width:var(--s);border-radius:6px;color:var(--ink);
+  background:linear-gradient(var(--red-soft),var(--red-soft)) center/100% 1.5px no-repeat,linear-gradient(var(--red-soft),var(--red-soft)) center/1.5px 100% no-repeat,
+    linear-gradient(45deg,transparent calc(50% - .75px),var(--red-soft) calc(50% - .75px),var(--red-soft) calc(50% + .75px),transparent calc(50% + .75px)),
+    linear-gradient(-45deg,transparent calc(50% - .75px),var(--red-soft) calc(50% - .75px),var(--red-soft) calc(50% + .75px),transparent calc(50% + .75px))}
+.ve-pad canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair;color:var(--ink)}
+.ve-ph{position:absolute;pointer-events:none;font-size:15px}
+.ve-ph[hidden]{display:none}
+.ve-cands{min-height:64px}
+.ve-hint{font-size:14px;margin:0;text-align:center}
+.ve-cand-list{display:flex;flex-wrap:wrap;gap:8px}
+.ve-cand{width:54px;height:54px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);font-size:30px;line-height:1;display:grid;place-items:center;cursor:pointer;color:var(--ink)}
+.ve-cand.first{border-color:var(--red);background:var(--red-soft)}
+.ve-cand:hover{border-color:var(--red)}
+.ve-wordbox{border-top:1px solid var(--line);padding-top:12px;display:flex;flex-direction:column;gap:8px}
+.ve-wordbox input.hz{font-size:22px}
+.ve-wchars .chip{font-size:20px;min-width:44px}
+.chip.on{background:var(--red);border-color:var(--red);color:#fff}
+.ve-right{min-height:320px}
+.ve-empty{display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center;padding:12px 0}
+.ve-title{margin-bottom:12px}
+.ve-practice{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:start}
+.ve-wr-wrap{display:flex;flex-direction:column;align-items:center;gap:8px}
+.ve-writer.tian{--s:min(64vw,260px);width:var(--s);height:var(--s);display:grid;place-items:center;border-radius:6px}
+.ve-writer svg{display:block;touch-action:none}
+.ve-status{min-height:22px;font-size:14px;font-weight:700;text-align:center;max-width:260px}
+.ve-modes{display:flex;flex-direction:column;gap:8px;align-items:stretch}
+.ve-modetip{font-size:14px;margin:4px 0 0}
+.ve-log{display:flex;flex-wrap:wrap;gap:8px}
+.ve-logc{display:flex;flex-direction:column;align-items:center;width:58px;padding:6px 0;border-radius:12px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;line-height:1.2}
+.ve-logc .hz{font-size:26px}
+.ve-logc small{font-size:11px;color:var(--red)}
+.ve-logc.ok small{color:var(--ok)}
+@media(max-width:820px){.ve-grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:560px){.ve-practice{grid-template-columns:minmax(0,1fr)}.ve-modes{display:grid;grid-template-columns:1fr 1fr}.ve-modetip,.ve-modes>p{grid-column:1/-1}}
+.ve-pad .ve-ph{font-size:15px;font-weight:500;font-family:"Be Vietnam Pro",system-ui,sans-serif}
+.ve-wordbox input.hz::placeholder{font-size:15px;font-family:"Be Vietnam Pro",system-ui,sans-serif}

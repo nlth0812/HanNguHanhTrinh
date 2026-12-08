@@ -165,7 +165,7 @@ function levelSelect() {
 }
 
 // ---------- 3. CHUYỂN TRANG (dựa vào phần #... trên địa chỉ) ----------
-const PAGES = ["home", "vocab", "grammar", "practice", "doc", "noi", "shadow", "thithu", "bothu", "dich", "progress", "admin"];
+const PAGES = ["home", "vocab", "grammar", "practice", "doc", "noi", "shadow", "thithu", "bothu", "dich", "ve", "progress", "admin"];
 const RENDER = {};  // mỗi trang đăng ký hàm vẽ của nó vào đây
 
 function route() {
@@ -176,7 +176,8 @@ function route() {
   if (page !== "shadow") shStop();
   if (page !== "thithu") { try { speechSynthesis.cancel(); } catch (e) {} ttPlayTok++; }
   PAGES.forEach((p) => ($("#page-" + p).hidden = p !== page));
-  const navPage = page === "doc" || page === "noi" || page === "shadow" ? "practice" : page;   // Luyện đọc, Luyện nói nằm trong mục Luyện tập
+  let navPage = page === "doc" || page === "noi" || page === "shadow" ? "practice" : page;   // Luyện đọc, Luyện nói nằm trong mục Luyện tập
+  if (page === "ve") navPage = "dich";                                                      // Vẽ chữ nằm trong mục Dịch
   document.querySelectorAll("#nav a").forEach((a) => a.classList.toggle("on", a.dataset.page === navPage));
   RENDER[page]();
   cbShowFor(page);
@@ -1107,6 +1108,7 @@ async function mmTranslate(q, pair) {
 RENDER.dich = () => {
   const fromZh = dDir === "zh-vi";
   $("#page-dich").innerHTML = `
+    ${dichTabs("dich")}
     <h1>Dịch đoạn văn</h1>
     <p class="muted">Dịch tiếng Việt ⇄ tiếng Trung, có pinyin và giọng đọc cho phần tiếng Trung. Nhấn Ctrl + Enter để dịch nhanh.</p>
     <div class="dich">
@@ -1180,6 +1182,300 @@ ACT.dcopy = async () => {
 };
 ACT.dhpick = (b) => { const h = dHist[Number(b.dataset.i)]; dDir = h.dir; dText = h.src; dOut = h.out; dErr = ""; RENDER.dich(); window.scrollTo(0, 0); };
 ACT.dhclear = () => { dHist = []; try { localStorage.removeItem(DKEY); } catch (e) {} RENDER.dich(); };
+
+// ---------- 7d-2. VẼ CHỮ ĐỂ TRA & LUYỆN VIẾT (trang #ve, nằm trong mục Dịch) ----------
+// Giống hanziwu.com: vẽ chữ Hán vào ô → máy đoán chữ → bấm chọn → xem pinyin, nghĩa, thứ tự nét → tập viết.
+// - Nhận dạng chữ viết tay: dịch vụ Google Input Tools (miễn phí, không cần khoá, cần mạng).
+// - Thứ tự nét & chấm nét khi tập viết: thư viện Hanzi Writer (đã dùng ở phần Phân tích chữ, xem loadHZW).
+const HWR_URL = "https://inputtools.google.com/request?ime=handwriting&app=translate&dbg=0&cs=1&oe=UTF-8";
+const VEKEY = "hnht-ve";                     // chữ đã luyện gần đây (lưu trong máy)
+let veStrokes = [];                         // các nét đã vẽ: [[xs], [ys], [ts]] (toạ độ 0..1)
+let veCands = [], veBusy = false, veErr = "", veTok = 0, veTimer = null;
+let veWord = "", veChar = "", veMode = "", veW = null, veInfo = "";
+let veLog = [];
+try { veLog = JSON.parse(localStorage.getItem(VEKEY) || "[]"); } catch (e) {}
+
+// Thanh chuyển giữa 2 phần của mục Dịch
+function dichTabs(cur) {
+  return `<div class="ptabs" role="tablist">
+    <a href="#dich" role="tab" class="${cur === "dich" ? "on" : ""}"><span class="hz">译</span> Dịch đoạn văn</a>
+    <a href="#ve" role="tab" class="${cur === "ve" ? "on" : ""}"><span class="hz">写</span> Vẽ chữ & luyện viết</a></div>`;
+}
+
+RENDER.ve = () => {
+  $("#page-ve").innerHTML = `
+    ${dichTabs("ve")}
+    <h1>Vẽ chữ & luyện viết</h1>
+    <p class="muted">Gặp chữ Hán mà không biết đọc? Vẽ chữ đó vào ô bên dưới để tra pinyin, nghĩa và thứ tự nét, rồi tập viết cho nhớ.</p>
+    <div class="ve-grid">
+      <div class="card ve-left">
+        <div class="dhead"><b>Vẽ chữ để tra</b><span class="muted" id="vestat" style="font-size:14px"></span></div>
+        <div class="ve-pad tian"><canvas id="vecv" aria-label="Ô vẽ chữ Hán: dùng chuột hoặc ngón tay vẽ một chữ"></canvas>
+          <span class="ve-ph muted" id="veph">Vẽ 1 chữ vào đây</span></div>
+        <div class="row" style="justify-content:center">
+          <button class="btn sm ghost" data-act="veundo">↶ Hoàn tác nét</button>
+          <button class="btn sm ghost" data-act="vepadclear">✕ Xoá ô vẽ</button>
+        </div>
+        <div id="vecands" class="ve-cands" aria-live="polite"></div>
+        <div class="ve-wordbox">
+          <label for="veword"><b>Chữ / từ đã chọn</b> <span class="muted" style="font-size:13px">(có thể gõ thêm)</span></label>
+          <div class="row" style="flex-wrap:nowrap">
+            <input type="text" id="veword" lang="zh" class="hz" value="${esc(veWord)}" autocomplete="off" placeholder="Bấm chữ máy đoán để thêm vào đây" style="flex:1;min-width:0">
+            <button class="icon-btn" data-act="vewordclear" aria-label="Xoá chữ đã chọn" title="Xoá">✕</button>
+          </div>
+          <div id="vewordbtns"></div>
+        </div>
+      </div>
+      <div class="card ve-right" id="veinfo"></div>
+    </div>
+    <div id="velog"></div>`;
+  veSetupPad();
+  veDrawCands(); veDrawWord(); veDrawInfo(); veDrawLog();
+  const wi = $("#veword");
+  wi.addEventListener("input", (e) => { veWord = e.target.value; veDrawWord(); });
+  loadPinyin().then(() => { if (!$("#page-ve").hidden) veDrawInfo(true); });
+};
+
+// --- Ô vẽ ---
+function veSetupPad() {
+  const cv = $("#vecv"); if (!cv) return;
+  const ctx = cv.getContext("2d");
+  const fit = () => {
+    const r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+    if (!r.width) return;
+    cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    veRedraw();
+  };
+  let cur = null;
+  const pt = (e) => { const r = cv.getBoundingClientRect(); return [Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), Math.min(1, Math.max(0, (e.clientY - r.top) / r.height))]; };
+  cv.addEventListener("pointerdown", (e) => {
+    if (e.button > 0) return;
+    e.preventDefault();
+    cv.setPointerCapture(e.pointerId);
+    const [x, y] = pt(e);
+    cur = [[x], [y], [Date.now()]];
+    veStrokes.push(cur);
+    clearTimeout(veTimer);
+    $("#veph").hidden = true;
+    veRedraw();
+  });
+  cv.addEventListener("pointermove", (e) => {
+    if (!cur) return;
+    const [x, y] = pt(e), n = cur[0].length - 1;
+    if (Math.hypot(x - cur[0][n], y - cur[1][n]) < 0.004) return;   // bỏ điểm quá sát nhau
+    cur[0].push(x); cur[1].push(y); cur[2].push(Date.now());
+    veRedraw();
+  });
+  const end = () => { if (!cur) return; cur = null; clearTimeout(veTimer); veTimer = setTimeout(veRecognize, 300); };
+  cv.addEventListener("pointerup", end);
+  cv.addEventListener("pointercancel", end);
+  veSetupPad.fit = fit;
+  fit();
+}
+window.addEventListener("resize", () => { if (!$("#page-ve").hidden && veSetupPad.fit) veSetupPad.fit(); });
+
+function veRedraw() {
+  const cv = $("#vecv"); if (!cv) return;
+  const ctx = cv.getContext("2d"), w = cv.clientWidth, h = cv.clientHeight;
+  ctx.clearRect(0, 0, w, h);
+  ctx.strokeStyle = getComputedStyle(cv).color;
+  ctx.lineWidth = Math.max(4, w * 0.032);
+  ctx.lineCap = "round"; ctx.lineJoin = "round";
+  for (const [xs, ys] of veStrokes) {
+    ctx.beginPath();
+    ctx.moveTo(xs[0] * w, ys[0] * h);
+    if (xs.length === 1) ctx.lineTo(xs[0] * w + 0.1, ys[0] * h + 0.1);   // chấm
+    for (let i = 1; i < xs.length; i++) ctx.lineTo(xs[i] * w, ys[i] * h);
+    ctx.stroke();
+  }
+  const ph = $("#veph"); if (ph) ph.hidden = veStrokes.length > 0;
+  const st = $("#vestat"); if (st) st.textContent = veStrokes.length ? `${veStrokes.length} nét` : "";
+}
+
+async function veRecognize() {
+  if (!veStrokes.length) { veCands = []; veErr = ""; veDrawCands(); return; }
+  const tok = ++veTok, S = 400;                       // gửi toạ độ theo khung 400×400
+  const ink = veStrokes.map(([xs, ys, ts]) => [xs.map((v) => Math.round(v * S)), ys.map((v) => Math.round(v * S)), ts.map((t) => t - veStrokes[0][2][0])]);
+  veBusy = true; veDrawCands();
+  try {
+    const r = await fetch(HWR_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json; charset=utf-8" },
+      body: JSON.stringify({ options: "enable_pre_space", requests: [{ writing_guide: { writing_area_width: S, writing_area_height: S }, ink, language: "zh_CN" }] })
+    });
+    if (!r.ok) throw new Error("http");
+    const j = await r.json();
+    if (tok !== veTok) return;                        // đã vẽ thêm nét mới: bỏ kết quả cũ
+    if (j[0] !== "SUCCESS") throw new Error("api");
+    const list = ((j[1] && j[1][0] && j[1][0][1]) || []).map((s) => s.trim()).filter((s) => s && isZh(s));
+    veCands = [...new Set(list)].slice(0, 12);
+    veErr = veCands.length ? "" : "Chưa đoán ra chữ. Vẽ rõ hơn hoặc thêm nét nhé.";
+  } catch (e) {
+    if (tok !== veTok) return;
+    veCands = [];
+    veErr = navigator.onLine === false ? "Đang mất mạng: cần internet để nhận dạng chữ vẽ tay." : "Không kết nối được dịch vụ nhận dạng chữ. Thử lại sau giây lát.";
+  }
+  veBusy = false; veDrawCands();
+}
+function veDrawCands() {
+  const box = $("#vecands"); if (!box) return;
+  if (!veStrokes.length) { box.innerHTML = `<p class="muted ve-hint">Mẹo: viết đúng thứ tự nét (trên → dưới, trái → phải) thì máy đoán chuẩn hơn.</p>`; return; }
+  if (veErr && !veBusy) { box.innerHTML = `<p class="feedback bad" style="margin:0">${esc(veErr)}</p>`; return; }
+  if (!veCands.length) { box.innerHTML = `<p class="muted ve-hint">Đang đoán chữ…</p>`; return; }
+  box.innerHTML = `<div class="muted" style="font-size:13px;margin-bottom:6px">Có phải chữ này? Bấm để chọn${veBusy ? " · đang cập nhật…" : ""}</div>
+    <div class="ve-cand-list">${veCands.map((c, i) => `<button class="ve-cand hz${i === 0 ? " first" : ""}" data-act="vepick" data-c="${esc(c)}">${esc(c)}</button>`).join("")}</div>`;
+}
+ACT.vepick = (b) => {
+  const c = b.dataset.c;
+  veWord = (veWord + c).slice(-20);
+  const wi = $("#veword"); if (wi) wi.value = veWord;
+  veStrokes = []; veCands = []; veErr = ""; veTok++;
+  veRedraw(); veDrawCands(); veDrawWord();
+  veSelect([...c].find(isZh));
+};
+ACT.veundo = () => { veStrokes.pop(); veTok++; veRedraw(); clearTimeout(veTimer); veTimer = setTimeout(veRecognize, 200); if (!veStrokes.length) { veCands = []; veErr = ""; veDrawCands(); } };
+ACT.vepadclear = () => { veStrokes = []; veCands = []; veErr = ""; veTok++; veRedraw(); veDrawCands(); };
+ACT.vewordclear = () => { veWord = ""; const wi = $("#veword"); if (wi) { wi.value = ""; wi.focus(); } veDrawWord(); };
+
+// --- Ô "chữ / từ đã chọn": bấm từng chữ để luyện viết; tra từ điển hoặc dịch cả cụm ---
+function veDrawWord() {
+  const box = $("#vewordbtns"); if (!box) return;
+  const chars = [...veWord].filter(isZh), q = veWord.trim();
+  box.innerHTML = chars.length ? `
+    <div class="chips ve-wchars">${chars.map((c) => `<button class="chip hz ${c === veChar ? "on" : ""}" data-act="vesel" data-c="${esc(c)}" title="Xem và luyện viết chữ ${esc(c)}">${esc(c)}</button>`).join("")}</div>
+    <div class="row" style="margin-top:8px">
+      <button class="btn sm" data-act="vedict">📖 Tra từ điển</button>
+      <button class="btn sm ghost" data-act="vetrans">译 Dịch sang tiếng Việt</button>
+      ${speakBtn(q)}
+    </div>` : "";
+}
+ACT.vesel = (b) => veSelect(b.dataset.c);
+ACT.vedict = () => {
+  dictQ = veWord.trim(); location.hash = "#home";
+  setTimeout(() => { const d = document.querySelector(".dict"); if (d) d.scrollIntoView({ behavior: "smooth", block: "start" }); }, 80);
+};
+ACT.vetrans = () => { dText = veWord.trim(); dDir = "zh-vi"; dOut = null; dErr = ""; location.hash = "#dich"; setTimeout(() => ACT.dgo(), 50); };
+
+// --- Thông tin chữ + luyện viết ---
+function veSelect(c) {
+  if (!c) return;
+  veChar = c; veMode = ""; veInfo = "";
+  veDrawWord(); veDrawInfo();
+  if (window.innerWidth <= 820) { const el = $("#veinfo"); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); }
+}
+function veDrawInfo(keepWriter) {
+  const box = $("#veinfo"); if (!box) return;
+  if (!veChar) {
+    box.innerHTML = `<div class="ve-empty">
+      <div class="tian"><span class="hz muted" style="opacity:.35">写</span></div>
+      <p class="muted">Vẽ một chữ rồi bấm chọn, hoặc luyện một chữ bất kỳ trong ${esc(L().name)}.</p>
+      <button class="btn primary" data-act="verand">🎲 Luyện chữ ngẫu nhiên</button></div>`;
+    return;
+  }
+  const c = veChar;
+  if (keepWriter && $("#vepy")) { $("#vepy").textContent = charPy(c); return; }   // chỉ cập nhật pinyin khi thư viện vừa tải xong
+  if (!DICT) buildDict();
+  const self = DICT.find((e) => e.h === c) || DICT.find((e) => e.h === c + c);
+  const words = DICT.filter((e) => e.h.includes(c) && e.h !== c).sort((a, b) => a.h.length - b.h.length).slice(0, 10);
+  const best = veLog.find((x) => x.c === c);
+  box.innerHTML = `
+    <div class="az-title ve-title"><span class="hz">${esc(c)}</span><div><span class="py" id="vepy" style="font-size:22px">${esc(charPy(c))}</span>
+      <div><b>${self ? esc(self.v) : `<span class="muted">Chưa có trong từ vựng HSK của app</span>`}</b>${self && self.h !== c ? ` <span class="muted">(trong từ <span class="hz">${esc(self.h)}</span>)</span>` : ""}</div></div>${speakBtn(c)}</div>
+    <div class="ve-practice">
+      <div class="ve-wr-wrap">
+        <div class="tian ve-writer" id="vew"></div>
+        <div class="ve-status" id="vestatus" aria-live="polite">${esc(veInfo)}</div>
+      </div>
+      <div class="ve-modes">
+        <button class="btn sm ${veMode === "anim" ? "primary" : ""}" data-act="vemode" data-m="anim">▶ Xem thứ tự nét</button>
+        <button class="btn sm ${veMode === "trace" ? "primary" : ""}" data-act="vemode" data-m="trace">✍ Viết theo mẫu</button>
+        <button class="btn sm ${veMode === "recall" ? "primary" : ""}" data-act="vemode" data-m="recall">🧠 Viết thuộc lòng</button>
+        <button class="btn sm ghost" data-act="vemode" data-m="">↺ Làm lại</button>
+        <p class="muted ve-modetip">${veMode === "trace" ? "Tô theo nét mờ, từng nét một. Sai 3 lần máy sẽ gợi ý." : veMode === "recall" ? "Không có nét mờ: tự nhớ và viết. Sai 2 lần máy sẽ gợi ý." : "Xem cách viết trước, sau đó tập <b>viết theo mẫu</b> rồi <b>viết thuộc lòng</b>."}</p>
+        ${best ? `<p class="muted" style="font-size:13px;margin:0">Lần gần nhất: ${best.m === 0 ? "viết đúng hết ✓" : `sai ${best.m} nét`}</p>` : ""}
+      </div>
+    </div>
+    ${words.length ? `<div class="az-row" style="margin-top:14px"><span class="az-k">Từ có chữ này</span><div class="az-words">${words.map((w) => `<button class="chip" data-act="veword" data-h="${esc(w.h)}" title="${esc(w.p)}"><span class="hz">${esc(w.h)}</span> ${esc(w.v)}</button>`).join("")}</div></div>` : ""}
+    <div class="row" style="margin-top:14px">
+      <button class="btn sm ghost" data-act="veanalyze">🔍 Phân tích cấu tạo chữ</button>
+      <button class="btn sm ghost" data-act="verand">🎲 Chữ ngẫu nhiên</button>
+    </div>`;
+  veMakeWriter(c);
+}
+function veMakeWriter(c) {
+  const el = $("#vew"); if (!el) return;
+  el.innerHTML = `<span class="muted" style="font-size:14px">Đang tải nét chữ…</span>`;
+  loadHZW().then((HW) => {
+    if (!$("#vew") || veChar !== c) return;
+    el.innerHTML = "";
+    const dark = document.documentElement.dataset.theme === "dark" || (document.documentElement.dataset.theme !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
+    const size = Math.round(el.getBoundingClientRect().width) || 240;
+    veW = HW.create(el, c, {
+      width: size, height: size, padding: Math.round(size * 0.06), showOutline: true, showCharacter: veMode === "",
+      strokeColor: dark ? "#f3e9de" : "#231a15", radicalColor: dark ? "#ff6d50" : "#c23a22",
+      outlineColor: dark ? "#3a2e27" : "#e8dccb", highlightColor: "#e3ad3a", drawingColor: dark ? "#ff6d50" : "#c23a22",
+      drawingWidth: Math.max(14, size * 0.07), delayBetweenStrokes: 260, strokeAnimationSpeed: 1,
+      onLoadCharDataSuccess: (d) => {
+        veW.nStrokes = d.strokes.length;
+        if (!veInfo) veStat(`${d.strokes.length} nét · phần màu đỏ là bộ thủ`);
+        veStartMode();
+      },
+      onLoadCharDataError: () => { el.innerHTML = `<span class="hz" style="font-size:${Math.round(size * 0.6)}px">${esc(c)}</span>`; veStat("Chưa có dữ liệu nét cho chữ này."); }
+    });
+  }).catch(() => { el.innerHTML = `<span class="hz" style="font-size:150px">${esc(c)}</span>`; veStat("Không tải được thư viện nét chữ (cần mạng)."); });
+}
+const veStat = (t) => { veInfo = t; const s = $("#vestatus"); if (s) s.textContent = t; };
+function veStartMode() {
+  if (!veW) return;
+  const n = veW.nStrokes || 0;
+  if (veMode === "anim") { veW.showCharacter(); veW.animateCharacter({ onComplete: () => veStat(`${n} nét · bấm "Viết theo mẫu" để tập`) }); return; }
+  if (veMode === "trace" || veMode === "recall") {
+    if (veMode === "recall") veW.hideOutline(); else veW.showOutline();
+    veStat(`Viết nét 1/${n}`);
+    veW.quiz({
+      showHintAfterMisses: veMode === "recall" ? 2 : 3,
+      highlightOnComplete: true,
+      onCorrectStroke: (d) => veStat(d.strokesRemaining ? `Đúng! Viết nét ${d.strokeNum + 2}/${n}` : "Đúng!"),
+      onMistake: (d) => veStat(`Chưa đúng nét ${d.strokeNum + 1}, thử lại (sai ${d.totalMistakes} lần)`),
+      onComplete: (r) => {
+        const m = r.totalMistakes;
+        veStat(m ? `Xong! Sai ${m} lần. Viết lại cho nhớ nhé.` : "Tuyệt vời! Viết đúng hết các nét 加油!");
+        if (veMode === "recall") veW.showOutline();
+        veLog = [{ c: veChar, m, t: Date.now() }, ...veLog.filter((x) => x.c !== veChar)].slice(0, 30);
+        try { localStorage.setItem(VEKEY, JSON.stringify(veLog)); } catch (e) {}
+        logActivity("ex");
+        veDrawLog();
+      }
+    });
+  }
+}
+ACT.vemode = (b) => {
+  veMode = b.dataset.m; veInfo = "";
+  if (veW && veW.cancelQuiz) try { veW.cancelQuiz(); } catch (e) {}
+  veDrawInfo();
+};
+ACT.veword = (b) => {
+  veWord = b.dataset.h; const wi = $("#veword"); if (wi) wi.value = veWord;
+  veDrawWord();
+};
+ACT.veanalyze = () => {
+  azQ = veChar; azSel = 0; azMsg = ""; location.hash = "#home";
+  setTimeout(() => { const a = $("#analyze"); if (a) a.scrollIntoView({ behavior: "smooth", block: "start" }); }, 80);
+};
+ACT.verand = () => {
+  const chars = [...new Set(L().vocab.flatMap((w) => [...w.h].filter(isZh)))];
+  if (!chars.length) return;
+  let c; do { c = chars[Math.floor(Math.random() * chars.length)]; } while (chars.length > 1 && c === veChar);
+  veSelect(c);
+};
+ACT.velogpick = (b) => { veSelect(b.dataset.c); window.scrollTo({ top: 0, behavior: "smooth" }); };
+ACT.velogclear = () => { veLog = []; try { localStorage.removeItem(VEKEY); } catch (e) {} veDrawLog(); };
+function veDrawLog() {
+  const box = $("#velog"); if (!box) return;
+  box.innerHTML = veLog.length ? `<div class="section-title"><h2>Chữ đã luyện gần đây</h2><button class="btn ghost sm" data-act="velogclear">Xoá</button></div>
+    <div class="ve-log">${veLog.map((x) => `<button class="ve-logc ${x.m ? "" : "ok"}" data-act="velogpick" data-c="${esc(x.c)}" title="${x.m ? `Sai ${x.m} lần` : "Viết đúng hết"}"><span class="hz">${esc(x.c)}</span><small>${x.m ? `sai ${x.m}` : "✓"}</small></button>`).join("")}</div>` : "";
+}
 
 // ---------- 7e. LUYỆN ĐỌC ----------
 // Bài đọc nằm trong js/data-luyendoc.js (biến READINGS). Pinyin tạo tự động bằng pinyin-pro (xem 7d).

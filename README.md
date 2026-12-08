@@ -39,3 +39,15 @@ Khoá service account của Firebase chỉ nằm trong **GitHub → Settings →
 ## Bộ gõ Pinyin & phần nghe Thi thử
 - Bộ gõ Pinyin (cuối `js/app.js`, mục 14): tự bật ở mọi ô `lang="zh"` và ô phân tích bộ thủ. Gõ pinyin không dấu → chọn bằng số 1–9, phím cách hoặc Enter; gõ tắt chữ cái đầu (nh → 你好); ü gõ v. Có nút 拼 Bật/Tắt (nhớ trong trình duyệt). Từ điển lấy từ từ vựng HSK 1–6 của app.
 - Phần nghe Thi thử: mỗi đề HSK 1–4 chỉ còn 2 câu Đúng/Sai, còn lại là câu chọn đáp án.
+
+## Cài thành app trên điện thoại (PWA)
+- `manifest.webmanifest`: tên app, màu, biểu tượng (thư mục `icons/`, vẽ lại từ logo 汉), lối tắt Từ vựng / Vẽ chữ / Thi thử.
+- `sw.js` (service worker): file của web luôn lấy bản mới nhất khi có mạng; mất mạng thì mở bản đã lưu. Thư viện CDN (phông, Firebase SDK, pinyin-pro, Hanzi Writer) được lưu lại. Thêm file JS mới → thêm vào `APP_FILES` và tăng `VERSION`.
+- `js/pwa.js`: đăng ký service worker + thanh gợi ý "Cài app" (Android/máy tính) hoặc hướng dẫn "Thêm vào MH chính" (iPhone Safari). Bấm "Để sau" thì 14 ngày không hiện lại.
+- Cách cài: Android (Chrome) bấm "Cài app" hoặc ⋮ → Cài đặt ứng dụng; iPhone (Safari) bấm Chia sẻ → Thêm vào MH chính.
+
+## Vẽ chữ & luyện viết (Dịch → 写 Vẽ chữ & luyện viết, trang `#ve`)
+- Vẽ chữ Hán vào ô → máy đoán chữ (dịch vụ nhận dạng chữ viết tay Google Input Tools, cần mạng) → bấm chọn.
+- Xem pinyin, nghĩa, từ có chữ đó; tra từ điển hoặc dịch cả cụm đã chọn.
+- Luyện viết bằng Hanzi Writer: ▶ Xem thứ tự nét · ✍ Viết theo mẫu (có nét mờ) · 🧠 Viết thuộc lòng (không nét mờ). Mỗi lần viết xong tính 1 hoạt động; "Chữ đã luyện gần đây" lưu trong máy (`hnht-ve`).
+- Code: mục 7d-2 trong `js/app.js`.
