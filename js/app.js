@@ -3118,6 +3118,7 @@ function aiErrText(e) {
     return "Khoá API của Firebase đang chặn AI (giới hạn API key)." + raw;
   if (/firebasevertexai|generativelanguage|has not been used|SERVICE_DISABLED|API_NOT_ENABLED|api-not-enabled/i.test(m))
     return "AI chưa được kích hoạt xong cho dự án. Nếu vừa bật, đợi 5–10 phút rồi thử lại." + raw;
+  if (/ai-timeout|ai-empty|DEADLINE|abort/i.test(m)) return "AI đang phản hồi quá chậm. Bấm Gửi lại sau ít giây nhé." + raw;
   if (/429|quota|RESOURCE_EXHAUSTED/i.test(m)) return "AI đang quá tải hoặc hết lượt miễn phí tạm thời. Thử lại sau ít phút nhé." + raw;
   if (/Failed to fetch|NetworkError|Failed to load|dynamically imported/i.test(m)) return "Không kết nối được tới AI. Kiểm tra mạng rồi thử lại." + raw;
   return "AI gặp lỗi." + raw;
@@ -3143,30 +3144,50 @@ function aiParse(text) {
     used: arr(j.used).map(String)
   };
 }
-async function aiSend(text, hidden) {
+// Gửi tin nhắn tới AI. Model nào chậm quá AI_TIMEOUT, quá tải (429/5xx) hoặc không tồn tại → tự chuyển model kế tiếp,
+// mang theo lịch sử trò chuyện. Model bị lỗi được "tạm nghỉ" 30 phút (lưu trong máy) để lần sau vào thẳng model chạy được.
+const AI_TIMEOUT = 15000;
+const AI_SKIP = "hnht-ai-skip";
+function aiSkipped(i) { try { return Date.now() - Number(JSON.parse(localStorage.getItem(AI_SKIP) || "{}")[AI_MODELS[i]] || 0) < 30 * 60000; } catch (e) { return false; } }
+function aiSkip(i) { try { const o = JSON.parse(localStorage.getItem(AI_SKIP) || "{}"); o[AI_MODELS[i]] = Date.now(); localStorage.setItem(AI_SKIP, JSON.stringify(o)); } catch (e) {} }
+async function aiSend(text) {
   if (!fbApp) throw new Error("no-app");
   if (!ai.mod) ai.mod = await import(AI_SDK_URL);
   const M = ai.mod;
   let lastErr;
-  for (let i = ai.modelIdx || 0; i < AI_MODELS.length; i++) {
+  const order = AI_MODELS.map((_, i) => i).filter((i) => !aiSkipped(i));
+  if (ai.chat && order.includes(ai.modelIdx)) order.splice(order.indexOf(ai.modelIdx), 1), order.unshift(ai.modelIdx);   // đang dùng model nào thì dùng tiếp
+  if (!order.length) order.push(...AI_MODELS.map((_, i) => i));
+  for (const i of order) {
     try {
       if (!ai.chat || ai.modelIdx !== i) {
+        let history = [];
+        if (ai.chat) try { history = await ai.chat.getHistory(); } catch (e) {}
         const g = M.getAI(fbApp, { backend: new M.GoogleAIBackend() });
         const model = M.getGenerativeModel(g, {
           model: AI_MODELS[i], systemInstruction: aiSystem(ai.topic),
-          generationConfig: { responseMimeType: "application/json", temperature: 0.7, maxOutputTokens: 1200 }
-        });
-        ai.chat = model.startChat({ history: ai.history || [] });
+          generationConfig: { responseMimeType: "application/json", temperature: 0.7, maxOutputTokens: 1500 }
+        }, { timeout: AI_TIMEOUT + 2000 });
+        ai.chat = model.startChat({ history });
         ai.modelIdx = i;
       }
-      const r = await ai.chat.sendMessage(text);
-      return aiParse(r.response.text());
+      const r = await Promise.race([
+        ai.chat.sendMessage(text),
+        new Promise((_, rej) => setTimeout(() => rej(new Error("ai-timeout")), AI_TIMEOUT))
+      ]);
+      const out = aiParse(r.response.text());
+      if (!out.zh && !out.better) throw new Error("ai-empty");               // trả về rỗng (bị cắt) → thử model khác
+      return out;
     } catch (e) {
       lastErr = e;
-      if (!/404|not found|NOT_FOUND|is not supported|unsupported model/i.test(String(e && e.message))) throw e;
-      ai.chat = null;                                // model này không dùng được → thử model kế tiếp
+      const m = String((e && (e.message || e.code)) || e);
+      if (!/ai-timeout|ai-empty|abort|404|not found|NOT_FOUND|not supported|unsupported model|429|RESOURCE_EXHAUSTED|overloaded|UNAVAILABLE|50[0-9]|INTERNAL|DEADLINE|fetch/i.test(m)) throw e;
+      console.warn("[AI] model", AI_MODELS[i], "lỗi/chậm → thử model khác:", m);
+      aiSkip(i);
+      ai.modelIdx = -1;                    // giữ ai.chat cũ để lấy lịch sử khi tạo phiên với model kế tiếp
     }
   }
+  ai.chat = null;
   throw lastErr;
 }
 async function aiTurn(text, hidden) {
@@ -3176,7 +3197,7 @@ async function aiTurn(text, hidden) {
   if (!hidden) { me = { who: "me", zh: text }; ai.msgs.push(me); }
   ai.busy = true; drawChat();
   try {
-    const r = await aiSend(text, hidden);
+    const r = await aiSend(text);
     q.use();
     if (r.better && r.better.replace(/[\s。，！？.,!?]/g, "") === text.replace(/[\s。，！？.,!?]/g, "")) { r.better = ""; r.ok = true; }   // AI "sửa" mà như cũ
     if (me) Object.assign(me, { fix: r.fix, better: r.better, ok: r.ok, errors: r.errors, gram: r.gram });
@@ -3200,7 +3221,10 @@ async function aiTurn(text, hidden) {
     if (hidden) { ai.err = aiErrText(e); }
   }
   ai.busy = false;
-  if (cb.open && cb.mode === "ai") { drawChat(); const inp = $("#cbin"); if (inp) inp.focus(); }
+  if (cb.open && cb.mode === "ai") {
+    try { drawChat(); } catch (e) { console.error("[AI] lỗi hiển thị:", e); ai.msgs.push({ who: "note", text: "Lỗi hiển thị tin nhắn: " + e.message }); try { drawChat(); } catch (e2) {} }
+    const inp = $("#cbin"); if (inp) inp.focus();
+  }
 }
 ACT.cbmode = (b) => { cb.mode = b.dataset.m; drawChat(); };
 ACT.aistart = (b) => {
