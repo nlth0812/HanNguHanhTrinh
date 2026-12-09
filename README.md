@@ -51,3 +51,9 @@ Khoá service account của Firebase chỉ nằm trong **GitHub → Settings →
 - Xem pinyin, nghĩa, từ có chữ đó; tra từ điển hoặc dịch cả cụm đã chọn.
 - Luyện viết bằng Hanzi Writer: ▶ Xem thứ tự nét · ✍ Viết theo mẫu (có nét mờ) · 🧠 Viết thuộc lòng (không nét mờ). Mỗi lần viết xong tính 1 hoạt động; "Chữ đã luyện gần đây" lưu trong máy (`hnht-ve`).
 - Code: mục 7d-2 trong `js/app.js`.
+
+## Trò chuyện với AI (nút 💬 ở Trang chủ) — mục 12b trong `js/app.js`
+- **Bám cấp HSK**: mỗi lần trò chuyện, app gửi cho AI danh sách từ vựng (HSK 1–3: gồm cả các cấp dưới; HSK 4–6: cấp đó) và các điểm ngữ pháp của cấp (xem `aiLevelInfo`). Từ AI buộc phải dùng ngoài danh sách được đánh dấu 🆕 kèm nghĩa.
+- **Sửa lỗi chi tiết**: AI trả JSON `{zh, vi, ok, better, errors[{wrong,right,why}], fix, gram, new[], used[]}`. Câu sai hiện "Câu của bạn" (chữ thừa gạch đỏ) và "Nên nói" (chữ sửa tô xanh), từng lỗi + giải thích, điểm ngữ pháp liên quan. Câu đúng hiện ✓. Mọi câu bị sửa lưu vào **📒 Câu đã được sửa** (trong máy, `hnht-ai-fix`, tối đa 50).
+- **🎯 Ôn từ hay sai**: sổ `state.miss` (đồng bộ theo tài khoản) ghi từ làm sai ở *Luyện tập → Ôn từ vựng*, từ đúng mà bị AI sửa, và từ bấm ⭐. Chủ đề này chọn tối đa 8 từ (thiếu thì lấy từ chưa thuộc), AI hỏi để học viên dùng lại từng từ; dùng đúng → tick xanh và trừ khỏi sổ.
+- **Bấm vào từ** trong tin nhắn của AI → thẻ pinyin, nghĩa, cấp HSK, 🔊, ✍ Luyện viết (mở trang Vẽ chữ), 📖 Từ điển, ⭐ Thêm vào ôn tập.

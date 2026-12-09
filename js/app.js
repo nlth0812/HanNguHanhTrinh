@@ -21,7 +21,7 @@ import { firebaseConfig } from "./firebase-config.js";
 
 // ---------- 1. LƯU TRỮ (localStorage = bộ nhớ của trình duyệt) ----------
 const KEY = "hnht-v1";
-const DEFAULT = { level: "3.0-2", goal: 15, known: {}, gdone: {}, days: {}, history: [], readDone: {}, ksBest: {}, shBest: {}, exBest: {} };
+const DEFAULT = { level: "3.0-2", goal: 15, known: {}, gdone: {}, days: {}, history: [], readDone: {}, ksBest: {}, shBest: {}, exBest: {}, miss: {} };
 
 let localKey = KEY;   // mỗi tài khoản một ngăn riêng trên máy: "hnht-v1:<uid>"
 function load() {
@@ -48,6 +48,22 @@ function save() {
   saveLocal();
   queueCloud();
 }
+
+// Sổ "từ hay sai": { [chữ Hán]: { n: số lần sai chưa "trả nợ", t: lần cuối } }
+// Sai trong bài kiểm tra từ vựng / bị AI sửa → n tăng; làm đúng hoặc dùng đúng khi ôn với AI → n giảm, về 0 thì xoá.
+function missMark(h, wrong) {
+  if (!h) return;
+  if (!state.miss) state.miss = {};
+  const m = state.miss[h];
+  if (wrong) state.miss[h] = { n: Math.min(9, (m ? m.n : 0) + 1), t: Date.now() };
+  else if (!m) return;
+  else if (m.n <= 1) delete state.miss[h];
+  else m.n--;
+  const ks = Object.keys(state.miss);
+  if (ks.length > 200) ks.sort((a, b) => state.miss[a].t - state.miss[b].t).slice(0, ks.length - 200).forEach((k) => delete state.miss[k]);
+  save();
+}
+const missList = () => Object.entries(state.miss || {}).sort((a, b) => b[1].n - a[1].n || b[1].t - a[1].t).map(([h]) => h);
 
 // Ghi lại 1 hoạt động học trong ngày hôm nay
 function logActivity(kind, score) {
@@ -1052,7 +1068,13 @@ function drawQuiz() {
   if (type === "listen" && pick === null && !quiz.said) { quiz.said = true; speak(w.h); }
 }
 ACT.qtype = (b) => { qType = b.dataset.k; newQuiz(); drawQuiz(); };
-ACT.qpick = (b) => { quiz.pick = Number(b.dataset.j); if (quiz.opts[quiz.pick] === quiz.w) logActivity("ex"); speak(quiz.w.h); drawQuiz(); };
+ACT.qpick = (b) => {
+  quiz.pick = Number(b.dataset.j);
+  const ok = quiz.opts[quiz.pick] === quiz.w;
+  missMark(quiz.w.h, !ok);                          // ghi vào sổ "từ hay sai" (đúng thì trừ bớt)
+  if (ok) logActivity("ex");
+  speak(quiz.w.h); drawQuiz();
+};
 ACT.qnext = () => { newQuiz(); drawQuiz(); if (vset.auto && quiz.type !== "listen") speak(quiz.w.h); };
 
 // ---------- 7d. TRANG DỊCH ĐOẠN VĂN (giống Google Dịch) ----------
@@ -2810,7 +2832,7 @@ ACT.admresetgo = async (b) => {
 // Bot chạy theo kịch bản trong data-chatbot.js: mỗi lượt bot hỏi, học viên bấm câu gợi ý
 // hoặc tự gõ. Câu tự gõ được chấp nhận nếu chứa một "từ khoá" của lượt đó.
 const CB_LEVEL = { "1": 1, "3.0-1": 1, "2": 2, "3.0-2": 2, "3.0-3": 3, "3.0-4": 4, "3.0-5": 5, "3.0-6": 6 };
-const cb = { open: false, mode: "ai", level: 1, topic: null, step: 0, msgs: [], tries: 0, done: false, showVi: true, auto: false, input: "" };
+const cb = { open: false, mode: "ai", level: 1, topic: null, step: 0, msgs: [], tries: 0, done: false, showVi: true, auto: false, input: "", word: null };
 
 function cbInit() {
   const fab = document.createElement("button");
@@ -2862,15 +2884,86 @@ function cbAnswer(text, fromChip) {
 function cbBubble(m) {
   if (m.who === "note") return `<div class="cb-note">${esc(m.text)}</div>`;
   const py = pinyinFn && /[\u4e00-\u9fff]/.test(m.zh) ? toPinyin(m.zh) : "";
-  const fix = m.better || m.fix
-    ? `<div class="cb-fix">✏️ ${m.better ? `Nên nói: <span class="hz">${esc(m.better)}</span>${pinyinFn ? ` <span class="py">${esc(toPinyin(m.better))}</span>` : ""}` : ""}${m.fix ? `<small>${esc(m.fix)}</small>` : ""}${m.better ? speakBtn(m.better) : ""}</div>` : "";
+  const zhHTML = m.who === "bot" && cb.mode === "ai" ? cbWords(m.zh) : esc(m.zh);
+  const news = (m.news || []).length ? `<div class="cb-new">🆕 ${m.news.map((w) => `<button class="chip sm" data-act="cbword" data-w="${esc(w.h)}"><span class="hz">${esc(w.h)}</span> ${esc(w.v || "")}</button>`).join("")}</div>` : "";
   return `<div class="cb-msg ${m.who}"><div class="cb-bub">
-    <span class="hz">${esc(m.zh)}</span>${py ? `<span class="py">${esc(py)}</span>` : ""}
-    ${cb.showVi && m.vi ? `<span class="vi">${esc(m.vi)}</span>` : ""}</div>
-    ${m.who === "bot" ? speakBtn(m.zh) : ""}</div>${fix}`;
+    <span class="hz">${zhHTML}</span>${py ? `<span class="py">${esc(py)}</span>` : ""}
+    ${cb.showVi && m.vi ? `<span class="vi">${esc(m.vi)}</span>` : ""}${news}</div>
+    ${m.who === "bot" ? speakBtn(m.zh) : ""}</div>${cbFixHTML(m)}`;
 }
-function drawChat() {
+// Khối nhận xét câu học viên vừa viết: đúng → ✓; sai → câu sửa (tô màu chỗ khác), từng lỗi + giải thích, điểm ngữ pháp liên quan
+function cbFixHTML(m) {
+  if (m.who !== "me") return "";
+  const hasZh = /[\u4e00-\u9fff]/.test(m.zh);
+  if (m.ok && !m.better && hasZh) return `<div class="cb-fix ok">✓ Câu đúng rồi!${m.fix ? `<small>${esc(m.fix)}</small>` : ""}</div>`;
+  if (!m.better && !m.fix) return "";
+  let betterHTML = "";
+  if (m.better) {
+    if (hasZh) {
+      const d = diffChars(m.zh, m.better).ops;                   // chữ thêm/sửa = tô xanh, chữ thừa = gạch đỏ
+      betterHTML = `<div class="cb-fixrow"><span class="cb-k">Câu của bạn</span><span class="hz">${d.filter((o) => o.t !== "miss").map((o) => o.t === "extra" ? `<del>${esc(o.c)}</del>` : esc(o.c)).join("")}</span></div>
+        <div class="cb-fixrow"><span class="cb-k">Nên nói</span><span class="hz">${d.filter((o) => o.t !== "extra").map((o) => o.t === "miss" ? `<ins>${esc(o.c)}</ins>` : esc(o.c)).join("")}</span>${speakBtn(m.better)}</div>`;
+    } else betterHTML = `<div class="cb-fixrow"><span class="cb-k">Tiếng Trung</span><span class="hz">${cbWords(m.better)}</span>${speakBtn(m.better)}</div>`;
+    if (pinyinFn) betterHTML += `<div class="py" style="font-size:13px">${esc(toPinyin(m.better))}</div>`;
+  }
+  const errs = (m.errors || []).map((e) => `<li>${e.wrong ? `<del class="hz">${esc(e.wrong)}</del> → ` : ""}<b class="hz">${esc(e.right || "")}</b>${e.why ? ` <span>${esc(e.why)}</span>` : ""}</li>`).join("");
+  return `<div class="cb-fix">${betterHTML}
+    ${errs ? `<ul class="cb-errs">${errs}</ul>` : m.fix ? `<small>${esc(m.fix)}</small>` : ""}
+    ${m.gram ? `<div class="cb-gram">📘 Ngữ pháp: ${esc(m.gram)}</div>` : ""}</div>`;
+}
+// Tách câu thành từ (khớp dài nhất với từ điển HSK của app) → mỗi từ bấm được để xem nghĩa
+let cbWordSet = null;
+function cbWords(zh) {
+  if (!cbWordSet) { if (!DICT) buildDict(); cbWordSet = new Set(DICT.map((e) => e.h)); }
+  const ch = [...String(zh)], out = [];
+  for (let i = 0; i < ch.length;) {
+    if (!/[\u4e00-\u9fff]/.test(ch[i])) { out.push(esc(ch[i])); i++; continue; }
+    let L = 1;
+    for (let n = Math.min(5, ch.length - i); n > 1; n--) { const w = ch.slice(i, i + n).join(""); if (cbWordSet.has(w) || ai.newWords[w]) { L = n; break; } }
+    const w = ch.slice(i, i + L).join("");
+    out.push(`<span class="cb-w${cb.word === w ? " on" : ""}" data-act="cbword" data-w="${esc(w)}">${esc(w)}</span>`);
+    i += L;
+  }
+  return out.join("");
+}
+// Thẻ thông tin từ (hiện ở đáy khung chat khi bấm vào một từ)
+function cbWordCard() {
+  const w = cb.word; if (!w) return "";
+  if (!DICT) buildDict();
+  const e = DICT.find((x) => x.h === w), nw = ai.newWords[w];
+  const p = e ? e.p : nw && nw.p ? nw.p : charPy(w) || toPinyin(w);
+  const v = e ? e.v : nw && nw.v ? nw.v : "";
+  const inMiss = state.miss && state.miss[w];
+  return `<div class="cb-wcard" role="dialog" aria-label="Thông tin từ ${esc(w)}">
+    <button class="icon-btn cb-wx" data-act="cbwordx" aria-label="Đóng">✕</button>
+    <div class="cb-wtop"><span class="hz">${esc(w)}</span><div><span class="py">${esc(p)}</span>
+      <div>${v ? `<b>${esc(v)}</b>` : `<span class="muted">Chưa có trong từ vựng HSK của app</span>`}</div>
+      ${e ? `<small class="muted">${esc(e.levels.join(" · "))}</small>` : nw ? `<small class="muted">Từ mới AI dùng (ngoài danh sách cấp này)</small>` : ""}</div>${speakBtn(w)}</div>
+    <div class="row">
+      <button class="btn sm" data-act="cbwrite">✍ Luyện viết</button>
+      ${e ? `<button class="btn sm ghost" data-act="cbdict">📖 Từ điển</button>` : `<button class="btn sm ghost" data-act="cbtrans">译 Dịch</button>`}
+      <button class="btn sm ghost" data-act="cbmiss" ${inMiss ? "disabled" : ""}>${inMiss ? "⭐ Đã có trong ôn tập" : "⭐ Thêm vào ôn tập"}</button>
+    </div></div>`;
+}
+ACT.cbword = (b) => { cb.word = cb.word === b.dataset.w ? null : b.dataset.w; drawChat(true); };
+ACT.cbwordx = () => { cb.word = null; drawChat(true); };
+ACT.cbmiss = () => { missMark(cb.word, true); toast(`Đã thêm ${cb.word} vào danh sách ôn với AI`); drawChat(true); };
+ACT.cbwrite = () => {
+  const w = cb.word; cb.word = null;
+  veWord = w; veChar = [...w].find(isZh) || ""; veMode = ""; veInfo = "";
+  location.hash = "#ve";                                         // khung chat tự đóng khi rời trang chủ
+};
+ACT.cbdict = () => {
+  dictQ = cb.word; cb.word = null;
+  if (innerWidth <= 820) ACT.cbtoggle(); else drawChat(true);
+  if (location.hash !== "#home" && location.hash !== "") location.hash = "#home";
+  else RENDER.home();
+  setTimeout(() => { const d = document.querySelector(".dict"); if (d) d.scrollIntoView({ behavior: "smooth", block: "start" }); }, 80);
+};
+ACT.cbtrans = () => { dText = cb.word; dDir = "zh-vi"; dOut = null; dErr = ""; cb.word = null; location.hash = "#dich"; setTimeout(() => ACT.dgo(), 50); };
+function drawChat(keepScroll) {
   const box = $("#chatbox"); if (!box) return;
+  const oldList = $("#cbmsgs"), oldTop = oldList ? oldList.scrollTop : 0;
   const isAI = cb.mode === "ai";
   const t = isAI ? null : cbTopic();
   if (!isAI && cb.level > 4) cb.level = 4;                       // bot kịch bản chỉ có HSK 1–4
@@ -2904,8 +2997,8 @@ function drawChat() {
       <label><input type="checkbox" id="cbvi" ${cb.showVi ? "checked" : ""}> Nghĩa</label>
       <label><input type="checkbox" id="cbauto" ${cb.auto ? "checked" : ""}> Tự đọc</label>
       ${inTopic ? `<span class="muted" style="margin-left:auto">HSK ${cb.level}</span>` : ""}</div>
-    ${body}`;
-  const list = $("#cbmsgs"); if (list) list.scrollTop = list.scrollHeight;
+    ${body}${cbWordCard()}`;
+  const list = $("#cbmsgs"); if (list) list.scrollTop = keepScroll ? oldTop : list.scrollHeight;
   const inp = $("#cbin");
   if (inp) {
     inp.addEventListener("input", (e) => (cb.input = e.target.value));
@@ -2931,33 +3024,91 @@ const AI_TOPICS = {
   5: ["Công việc & sự nghiệp", "Sức khoẻ & lối sống", "Công nghệ & AI", "Giáo dục", "Phong tục truyền thống"],
   6: ["Kinh tế & tiêu dùng", "Bảo vệ môi trường", "Truyền thông & mạng xã hội", "Tranh luận: sống ở thành phố hay nông thôn", "Văn học & nghệ thuật"]
 };
-const ai = { topic: null, msgs: [], busy: false, chat: null, mod: null, err: "" };
+const ai = { topic: null, msgs: [], busy: false, chat: null, mod: null, err: "", newWords: {}, targets: [], done: [], view: "" };
+const AI_REVIEW = "Ôn từ hay sai";
+const FIXKEY = "hnht-ai-fix";                                      // sổ "câu đã được AI sửa" (lưu trong máy)
+let aiFixes = [];
+try { aiFixes = JSON.parse(localStorage.getItem(FIXKEY) || "[]"); } catch (e) {}
+
+// Từ vựng + ngữ pháp của cấp HSK để đưa cho AI (AI sẽ nói chủ yếu bằng những từ này)
+const aiLvCache = {};
+function aiLevelInfo(lv) {
+  if (aiLvCache[lv]) return aiLvCache[lv];
+  const pack = (n) => HSK["3.0-" + n] || HSK[n] || { vocab: [], grammar: [] };
+  const lvs = lv <= 3 ? Array.from({ length: lv }, (_, i) => i + 1) : [lv];     // HSK 1–3: gửi cả các cấp dưới (danh sách ngắn)
+  const words = [...new Set(lvs.flatMap((n) => pack(n).vocab.map((w) => w.h)))];
+  const gram = [...(lv > 1 ? pack(lv - 1).grammar || [] : []), ...(pack(lv).grammar || [])].map((g) => `${g.title}: ${g.pattern}`);
+  return (aiLvCache[lv] = { words, gram, lower: lv > 3 ? lv - 1 : 0 });
+}
+// Chọn từ để ôn: ưu tiên từ hay sai, thiếu thì lấy thêm từ chưa thuộc của cấp này
+function aiPickTargets() {
+  if (!DICT) buildDict();
+  const known = new Set(DICT.map((e) => e.h));
+  let t = missList().filter((h) => known.has(h)).slice(0, 8);
+  if (t.length < 5) {
+    const pack = HSK["3.0-" + cb.level] || HSK[cb.level];
+    const pool = shuffle((pack ? pack.vocab : []).filter((w) => !state.known[w.h] && !t.includes(w.h))).map((w) => w.h);
+    t = t.concat(pool.slice(0, 6 - t.length));
+  }
+  return t;
+}
 
 function aiPickHTML() {
-  return `<div class="cb-pick"><p class="muted">Chọn chủ đề (AI nói ở mức HSK ${cb.level}), hoặc tự nhập chủ đề bạn muốn:</p>
+  if (ai.view === "fixes") return aiFixesHTML();
+  const nMiss = missList().length;
+  return `<div class="cb-pick">
+    <button class="cb-topic cb-review" data-act="aistart" data-t="${AI_REVIEW}"><span>🎯</span><b>${nMiss ? `Ôn từ hay sai <small>(${nMiss} từ)</small>` : "Ôn từ chưa thuộc"}</b><small>AI hỏi để bạn dùng lại từng từ</small></button>
+    <p class="muted">Hoặc chọn chủ đề (AI nói bằng từ vựng HSK ${cb.level}), hay tự nhập chủ đề bạn muốn:</p>
     ${AI_TOPICS[cb.level].map((x) => `<button class="cb-topic" data-act="aistart" data-t="${esc(x)}"><span>🤖</span><b>${esc(x)}</b><small>AI</small></button>`).join("")}
     <button class="cb-topic" data-act="aistart" data-t="Tự do"><span>💬</span><b>Nói chuyện tự do</b><small>AI</small></button>
     <div class="cb-input" style="padding:0"><input id="aitopic" placeholder="Chủ đề khác, ví dụ: bóng đá, nấu ăn…" autocomplete="off"><button class="btn" data-act="aistart" data-own="1">Bắt đầu</button></div>
+    ${aiFixes.length ? `<button class="btn ghost sm" data-act="aifixes" style="align-self:flex-start">📒 Câu đã được sửa (${aiFixes.length})</button>` : ""}
     ${ai.err ? `<div class="cb-note">${esc(ai.err)}</div>` : ""}</div>`;
 }
+// Sổ câu đã được AI sửa: xem lại để nhớ lỗi hay mắc
+function aiFixesHTML() {
+  return `<div class="cb-pick"><div class="row" style="justify-content:space-between"><b>📒 Câu đã được sửa</b>
+      <span><button class="btn ghost sm" data-act="aifixclear">Xoá hết</button> <button class="btn sm" data-act="aifixes">← Quay lại</button></span></div>
+    ${aiFixes.map((f) => `<div class="cb-fixlog"><div><del class="hz">${esc(f.zh)}</del></div><div class="hz"><b>${esc(f.better)}</b> ${speakBtn(f.better)}</div>${f.fix ? `<small class="muted">${esc(f.fix)}</small>` : ""}</div>`).join("") || `<p class="muted">Chưa có câu nào.</p>`}</div>`;
+}
+ACT.aifixes = () => { ai.view = ai.view === "fixes" ? "" : "fixes"; drawChat(); };
+ACT.aifixclear = () => { aiFixes = []; try { localStorage.removeItem(FIXKEY); } catch (e) {} drawChat(); };
 function aiBodyHTML() {
-  return `<div class="cb-msgs" id="cbmsgs">${ai.msgs.map(cbBubble).join("")}
+  const strip = ai.targets.length ? `<div class="cb-targets" title="Từ cần dùng lại trong câu của bạn"><span>🎯 ${ai.done.length}/${ai.targets.length}</span>${ai.targets.map((h) => `<button class="cb-tg hz ${ai.done.includes(h) ? "ok" : ""}" data-act="cbword" data-w="${esc(h)}">${esc(h)}</button>`).join("")}</div>` : "";
+  return `${strip}<div class="cb-msgs" id="cbmsgs">${ai.msgs.map(cbBubble).join("")}
       ${ai.busy ? `<div class="cb-msg bot"><div class="cb-bub typing"><span></span><span></span><span></span></div></div>` : ""}</div>
     <div class="cb-input"><input id="cbin" placeholder="Gõ tiếng Trung (hoặc tiếng Việt nếu chưa biết nói)…" value="${esc(cb.input)}" autocomplete="off" ${ai.busy ? "disabled" : ""}>
       <button class="btn primary" data-act="cbsend" ${ai.busy ? "disabled" : ""}>Gửi</button></div>`;
 }
 function aiSystem(topic) {
-  const lv = cb.level;
-  return `You are "Tiểu Nguyệt" (小月), a friendly Chinese conversation partner for a Vietnamese learner whose level is HSK ${lv} (new HSK 3.0 standard).
-Conversation topic: ${topic === "Tự do" ? "anything the learner wants" : topic} (topic name is in Vietnamese).
+  const lv = cb.level, info = aiLevelInfo(lv);
+  const review = topic === AI_REVIEW;
+  if (!DICT) buildDict();
+  const tg = ai.targets.map((h) => { const e = DICT.find((x) => x.h === h); return e ? `${h} (${e.p}: ${e.v})` : h; }).join("; ");
+  return `You are "Tiểu Nguyệt" (小月), a friendly Chinese conversation partner and tutor for a Vietnamese learner whose level is HSK ${lv} (new HSK 3.0 standard).
+${review ? `This is a VOCABULARY REVIEW session. Target words the learner often gets wrong: ${tg}.
+- Your goal: make the learner USE each target word in their own Chinese sentence, one word at a time, in a natural mini-conversation.
+- Ask a question whose natural answer needs the current target word; you may hint with its Vietnamese meaning in "vi". After it is used correctly, move on to the next unused one.
+- "used": list the target words (exact Chinese) that the learner's LAST message used correctly. Otherwise [].` : `Conversation topic: ${topic === "Tự do" ? "anything the learner wants" : topic} (topic name is in Vietnamese).`}
+
+LEARNER'S VOCABULARY (HSK ${lv}${info.lower ? `; the learner also knows HSK 1–${info.lower}` : ""}): ${info.words.join("、")}
+Build your Chinese mainly from this list${info.lower ? " and basic lower-level words" : ""}. Avoid words outside it. If you really need one, list it in "new" (max 2 per reply) with pinyin and Vietnamese meaning.
+${info.gram.length ? `GRAMMAR POINTS of this level (use them naturally; reuse their Vietnamese names in "gram"):
+${info.gram.map((g) => "- " + g).join("\n")}` : ""}
+
 Rules:
-- "zh": your reply in Simplified Chinese ONLY (no pinyin, no Vietnamese), using vocabulary and grammar at or below HSK ${lv}. ${lv <= 2 ? "Use very short, simple sentences (max about 15 characters each)." : lv <= 4 ? "Keep it to 1–3 short sentences." : "Use natural intermediate Chinese with some HSK " + lv + " words and connectors; 2–4 sentences."}
-- Always end "zh" with one simple question so the conversation continues. Stay on the topic.
+- "zh": your reply in Simplified Chinese ONLY (no pinyin, no Vietnamese). ${lv <= 2 ? "Very short, simple sentences (max about 15 characters each)." : lv <= 4 ? "1–3 short sentences." : "Natural intermediate Chinese, 2–4 sentences."}
+- Always end "zh" with one simple question so the conversation continues.${review ? "" : " Stay on the topic."}
 - "vi": natural Vietnamese translation of "zh".
-- Check the learner's LAST message. If it has a mistake in Chinese (grammar, word order, wrong word, wrong measure word, typo), set "better" to the corrected Chinese sentence and "fix" to a short explanation in Vietnamese (max 25 words). If it is correct, set both to "".
-- If the learner wrote in Vietnamese (or mixed), put the natural Chinese way to say it in "better", set "fix" to "Câu này nói bằng tiếng Trung là như trên.", then reply to its meaning.
+- CORRECT the learner's LAST message carefully (grammar, word order, wrong word, measure word, wrong character, missing 了/的/得, unnatural phrasing):
+  - "ok": true if it is correct and natural Chinese, else false.
+  - "better": the corrected natural sentence (keep the learner's meaning; change as little as needed). "" if ok.
+  - "errors": up to 3 items {"wrong": the wrong part exactly as written, "right": the fix, "why": short reason in Vietnamese (max 20 words)}. [] if ok.
+  - "fix": one short sentence in Vietnamese: a summary of the mistake, or a short praise if ok (max 20 words).
+  - "gram": name of the related grammar point from the list above if the mistake is about it, else "".
+- If the learner wrote in Vietnamese (or mixed), "ok": false, "better" = the natural Chinese way to say it, "errors": [], "fix": "Câu này nói bằng tiếng Trung là như trên.", then reply to its meaning.
 - Be encouraging. Never discuss anything harmful; gently steer back to learning Chinese.
-Respond ONLY with a JSON object: {"zh": "...", "vi": "...", "fix": "...", "better": "..."}`;
+Respond ONLY with a JSON object: {"zh":"","vi":"","ok":true,"better":"","errors":[],"fix":"","gram":"","new":[{"h":"","p":"","v":""}],"used":[]}`;
 }
 function aiErrText(e) {
   const m = String((e && (e.message || e.code)) || e);
@@ -2983,7 +3134,14 @@ function aiParse(text) {
     if (m) try { j = JSON.parse(m[0]); } catch (e2) {}
   }
   if (!j || typeof j !== "object") j = { zh: String(text || "").trim() };
-  return { zh: String(j.zh || "").trim(), vi: String(j.vi || "").trim(), fix: String(j.fix || "").trim(), better: String(j.better || "").trim() };
+  const arr = (x) => (Array.isArray(x) ? x : []);
+  return {
+    zh: String(j.zh || "").trim(), vi: String(j.vi || "").trim(), fix: String(j.fix || "").trim(), better: String(j.better || "").trim(),
+    ok: j.ok === true, gram: String(j.gram || "").trim(),
+    errors: arr(j.errors).filter((e) => e && (e.right || e.wrong)).slice(0, 3).map((e) => ({ wrong: String(e.wrong || ""), right: String(e.right || ""), why: String(e.why || "") })),
+    news: arr(j.new).filter((w) => w && w.h && /[\u4e00-\u9fff]/.test(w.h)).slice(0, 2).map((w) => ({ h: String(w.h), p: String(w.p || ""), v: String(w.v || "") })),
+    used: arr(j.used).map(String)
+  };
 }
 async function aiSend(text, hidden) {
   if (!fbApp) throw new Error("no-app");
@@ -2996,7 +3154,7 @@ async function aiSend(text, hidden) {
         const g = M.getAI(fbApp, { backend: new M.GoogleAIBackend() });
         const model = M.getGenerativeModel(g, {
           model: AI_MODELS[i], systemInstruction: aiSystem(ai.topic),
-          generationConfig: { responseMimeType: "application/json", temperature: 0.8, maxOutputTokens: 600 }
+          generationConfig: { responseMimeType: "application/json", temperature: 0.7, maxOutputTokens: 1200 }
         });
         ai.chat = model.startChat({ history: ai.history || [] });
         ai.modelIdx = i;
@@ -3020,8 +3178,22 @@ async function aiTurn(text, hidden) {
   try {
     const r = await aiSend(text, hidden);
     q.use();
-    if (me) { me.fix = r.fix; me.better = r.better; }
-    if (r.zh) { ai.msgs.push({ who: "bot", zh: r.zh, vi: r.vi }); if (cb.auto) speak(r.zh); }
+    if (r.better && r.better.replace(/[\s。，！？.,!?]/g, "") === text.replace(/[\s。，！？.,!?]/g, "")) { r.better = ""; r.ok = true; }   // AI "sửa" mà như cũ
+    if (me) Object.assign(me, { fix: r.fix, better: r.better, ok: r.ok, errors: r.errors, gram: r.gram });
+    if (me && r.better && /[\u4e00-\u9fff]/.test(text)) {
+      aiFixes = [{ zh: text, better: r.better, fix: r.errors.map((e) => e.why).filter(Boolean).join(" · ") || r.fix, t: Date.now() }, ...aiFixes].slice(0, 50);
+      try { localStorage.setItem(FIXKEY, JSON.stringify(aiFixes)); } catch (e) {}
+      if (!DICT) buildDict();
+      for (const e of r.errors) if (e.right && DICT.some((x) => x.h === e.right)) missMark(e.right, true);   // từ đúng mà mình dùng sai → đưa vào ôn tập
+    }
+    for (const w of r.news) ai.newWords[w.h] = w;
+    if (me && ai.targets.length) {
+      const fresh = r.used.filter((h) => ai.targets.includes(h) && !ai.done.includes(h) && text.includes(h));
+      for (const h of fresh) { ai.done.push(h); missMark(h, false); }
+      if (fresh.length) ai.msgs.push({ who: "note", text: `✓ Dùng đúng: ${fresh.join("、")}${ai.done.length === ai.targets.length ? " · 🎉 Đã ôn xong tất cả từ!" : ""}` });
+      if (fresh.length && ai.done.length === ai.targets.length) toast("Ôn xong các từ hay sai 🎉");
+    }
+    if (r.zh) { ai.msgs.push({ who: "bot", zh: r.zh, vi: r.vi, news: r.news }); if (cb.auto) speak(r.zh); }
     if (!hidden) logActivity("ex");
   } catch (e) {
     ai.msgs.push({ who: "note", text: aiErrText(e) });
@@ -3035,9 +3207,13 @@ ACT.aistart = (b) => {
   let t = b.dataset.t;
   if (b.dataset && b.dataset.own) t = ($("#aitopic").value || "").trim();
   if (!t) return toast("Hãy nhập chủ đề");
-  Object.assign(ai, { topic: t.slice(0, 60), msgs: [], busy: false, chat: null, err: "", history: [] });
-  cb.input = "";
-  aiTurn(`Hãy chào và bắt đầu cuộc trò chuyện về chủ đề "${ai.topic}". (Đây là tin nhắn mở đầu của hệ thống, không phải câu của học viên: để fix và better rỗng.)`, true);
+  Object.assign(ai, { topic: t.slice(0, 60), msgs: [], busy: false, chat: null, err: "", history: [], newWords: {}, done: [], view: "" });
+  ai.targets = t === AI_REVIEW ? aiPickTargets() : [];
+  cb.input = ""; cb.word = null;
+  if (t === AI_REVIEW && !ai.targets.length) { ai.topic = null; return toast("Chưa có từ để ôn ở cấp này"); }
+  aiTurn(t === AI_REVIEW
+    ? `Hãy chào ngắn gọn, nói rằng hôm nay mình ôn ${ai.targets.length} từ, rồi hỏi câu đầu tiên để học viên dùng từ "${ai.targets[0]}". (Tin nhắn mở đầu của hệ thống, không phải câu của học viên: ok=true, better/errors/fix/used rỗng.)`
+    : `Hãy chào và bắt đầu cuộc trò chuyện về chủ đề "${ai.topic}". (Đây là tin nhắn mở đầu của hệ thống, không phải câu của học viên: ok=true, để fix, better, errors rỗng.)`, true);
 };
 ACT.cbtoggle = () => {
   cb.open = !cb.open;
@@ -3046,9 +3222,9 @@ ACT.cbtoggle = () => {
   $("#chatfab").classList.toggle("on", cb.open);
   if (cb.open) { loadPinyin().then(() => cb.open && drawChat()); drawChat(); }
 };
-ACT.cblevel = (b) => { cb.level = Number(b.dataset.n); cb.topic = null; ai.topic = null; ai.chat = null; drawChat(); };
+ACT.cblevel = (b) => { cb.level = Number(b.dataset.n); cb.topic = null; ai.topic = null; ai.chat = null; cb.word = null; drawChat(); };
 ACT.cbtopic = (b) => { cbStart(b.dataset.id); drawChat(); };
-ACT.cbback = () => { if (cb.mode === "ai") { ai.topic = null; ai.chat = null; } else cb.topic = null; drawChat(); };
+ACT.cbback = () => { cb.word = null; if (cb.mode === "ai") { ai.topic = null; ai.chat = null; ai.targets = []; } else cb.topic = null; drawChat(); };
 ACT.cbchip = (b) => { const st = cbTopic().steps[cb.step]; cbAnswer(st.replies[Number(b.dataset.i)][0], true); drawChat(); };
 ACT.cbsend = () => {
   const text = cb.input.trim(); cb.input = "";
