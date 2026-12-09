@@ -3128,13 +3128,27 @@ function aiQuota() {
   const n = Number(localStorage.getItem(k) || 0);
   return { left: AI_DAILY - n, use: () => { try { localStorage.setItem(k, String(n + 1)); } catch (e) {} } };
 }
+// Đọc JSON AI trả về. Model nhỏ đôi khi viết JSON hỏng (vd thiếu ":" sau tên trường: "viXin chào") →
+// thử sửa, nếu vẫn hỏng thì nhặt từng trường bằng biểu thức chính quy; không bao giờ hiện chuỗi JSON thô cho học viên.
+const AI_KEYS = ["zh", "vi", "ok", "better", "errors", "fix", "gram", "new", "used"];
+function aiJSON(text) {
+  const t = String(text || "").trim().replace(/^```(?:json)?\s*|\s*```$/g, "");
+  const tries = [t, (t.match(/\{[\s\S]*\}/) || [""])[0]];
+  // sửa lỗi hay gặp: ,"viXin…  → ,"vi":"Xin…   và  "zh" "…  → "zh":"…
+  const fixed = tries[1].replace(new RegExp(`([{,]\\s*)"(${AI_KEYS.join("|")})(?=[^":\\s])`, "g"), '$1"$2":"').replace(new RegExp(`"(${AI_KEYS.join("|")})"\\s+(?=["\\[{tf])`, "g"), '"$1":');
+  tries.push(fixed);
+  for (const x of tries) { if (!x) continue; try { const j = JSON.parse(x); if (j && typeof j === "object") return j; } catch (e) {} }
+  // nhặt từng trường
+  const src = fixed || t, j = {};
+  const str = (k) => { const m = src.match(new RegExp(`"${k}"\\s*:?\\s*"((?:[^"\\\\]|\\\\.)*)"`)); if (m) try { return JSON.parse('"' + m[1] + '"'); } catch (e) { return m[1]; } return ""; };
+  for (const k of ["zh", "vi", "better", "fix", "gram"]) j[k] = str(k);
+  j.ok = /"ok"\s*:?\s*true/.test(src);
+  if (!j.zh && !/^\s*[{\[]/.test(t)) j.zh = t;                        // trả lời là văn bản thường
+  if (!j.zh) j.zh = (t.match(/[\u4e00-\u9fff][^"{}\[\]]*/) || [""])[0];  // vớt phần chữ Hán đầu tiên
+  return j;
+}
 function aiParse(text) {
-  let j = null;
-  try { j = JSON.parse(text); } catch (e) {
-    const m = String(text).match(/\{[\s\S]*\}/);
-    if (m) try { j = JSON.parse(m[0]); } catch (e2) {}
-  }
-  if (!j || typeof j !== "object") j = { zh: String(text || "").trim() };
+  const j = aiJSON(text);
   const arr = (x) => (Array.isArray(x) ? x : []);
   return {
     zh: String(j.zh || "").trim(), vi: String(j.vi || "").trim(), fix: String(j.fix || "").trim(), better: String(j.better || "").trim(),
@@ -3147,6 +3161,18 @@ function aiParse(text) {
 // Gửi tin nhắn tới AI. Model nào chậm quá AI_TIMEOUT, quá tải (429/5xx) hoặc không tồn tại → tự chuyển model kế tiếp,
 // mang theo lịch sử trò chuyện. Model bị lỗi được "tạm nghỉ" 30 phút (lưu trong máy) để lần sau vào thẳng model chạy được.
 const AI_TIMEOUT = 15000;
+function aiSchema(S) {
+  const str = () => S.string();
+  return S.object({
+    properties: {
+      zh: str(), vi: str(), ok: S.boolean(), better: str(), fix: str(), gram: str(),
+      errors: S.array({ items: S.object({ properties: { wrong: str(), right: str(), why: str() }, optionalProperties: ["wrong", "why"] }) }),
+      new: S.array({ items: S.object({ properties: { h: str(), p: str(), v: str() }, optionalProperties: ["p", "v"] }) }),
+      used: S.array({ items: str() })
+    },
+    optionalProperties: ["gram", "new", "used", "errors"]
+  });
+}
 const AI_SKIP = "hnht-ai-skip";
 function aiSkipped(i) { try { return Date.now() - Number(JSON.parse(localStorage.getItem(AI_SKIP) || "{}")[AI_MODELS[i]] || 0) < 30 * 60000; } catch (e) { return false; } }
 function aiSkip(i) { try { const o = JSON.parse(localStorage.getItem(AI_SKIP) || "{}"); o[AI_MODELS[i]] = Date.now(); localStorage.setItem(AI_SKIP, JSON.stringify(o)); } catch (e) {} }
@@ -3164,10 +3190,9 @@ async function aiSend(text) {
         let history = [];
         if (ai.chat) try { history = await ai.chat.getHistory(); } catch (e) {}
         const g = M.getAI(fbApp, { backend: new M.GoogleAIBackend() });
-        const model = M.getGenerativeModel(g, {
-          model: AI_MODELS[i], systemInstruction: aiSystem(ai.topic),
-          generationConfig: { responseMimeType: "application/json", temperature: 0.7, maxOutputTokens: 1500 }
-        }, { timeout: AI_TIMEOUT + 2000 });
+        const generationConfig = { responseMimeType: "application/json", temperature: 0.7, maxOutputTokens: 1500 };
+        if (!ai.noSchema && M.Schema) generationConfig.responseSchema = aiSchema(M.Schema);   // khuôn JSON cố định → AI không viết sai cú pháp
+        const model = M.getGenerativeModel(g, { model: AI_MODELS[i], systemInstruction: aiSystem(ai.topic), generationConfig }, { timeout: AI_TIMEOUT + 2000 });
         ai.chat = model.startChat({ history });
         ai.modelIdx = i;
       }
@@ -3181,6 +3206,10 @@ async function aiSend(text) {
     } catch (e) {
       lastErr = e;
       const m = String((e && (e.message || e.code)) || e);
+      if (!ai.noSchema && /schema|400|INVALID_ARGUMENT/i.test(m)) {     // model không nhận khuôn JSON → bỏ khuôn, thử lại model này
+        console.warn("[AI] bỏ responseSchema:", m); ai.noSchema = true; ai.modelIdx = -1;
+        try { return await aiSend(text); } catch (e2) { throw e2; }
+      }
       if (!/ai-timeout|ai-empty|abort|404|not found|NOT_FOUND|not supported|unsupported model|429|RESOURCE_EXHAUSTED|overloaded|UNAVAILABLE|50[0-9]|INTERNAL|DEADLINE|fetch/i.test(m)) throw e;
       console.warn("[AI] model", AI_MODELS[i], "lỗi/chậm → thử model khác:", m);
       aiSkip(i);
