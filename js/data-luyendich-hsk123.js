@@ -1,0 +1,167 @@
+// ============================================================
+// LUYỆN DỊCH BỔ SUNG HSK 1–3 — mỗi cấp thêm 15 câu Việt → Trung và 15 câu Trung → Việt
+// Cấu trúc giống data-luyendich.js. Nạp SAU data-luyendich-them.js.
+// - HSK 1 (chuẩn cũ) dùng chung danh sách câu với HSK 1 · chuẩn 3.0 → thêm 1 lần là cả hai cùng có.
+// - HSK 2 cũng vậy (dùng chung với HSK 2 · chuẩn 3.0).
+// - HSK 3: thêm vào HSK 3 · chuẩn 3.0.
+// ============================================================
+(function () {
+  const T = (vi, answers, py, words, need = [], avoid = []) => ({ vi, answers, py: [py], words, need, avoid });
+  const Z = (zh, py, vi, keys) => ({ zh, py, vi: [vi], keys });
+  // push (không tạo mảng mới) để HSK 1/2 chuẩn cũ và chuẩn 3.0 vẫn dùng chung một danh sách
+  const add = (k, tr, zv) => {
+    const h = window.HSK && HSK[k]; if (!h) return;
+    (h.translate = h.translate || []).push(...tr);
+    (h.zhvi = h.zhvi || []).push(...zv);
+  };
+
+  // ---------------------- HSK 1 ----------------------
+  add(1, [
+    T("Tôi là sinh viên Đại học Bắc Kinh.", ["我是北京大学的学生"], "Wǒ shì Běijīng Dàxué de xuésheng.", ["我", "是", "北京大学", "的", "学生", "在"],
+      [["的", "Thuộc về: 北京大学的学生 (… de xuésheng)."]], [["在", "Câu “A là B” dùng 是 (shì), không cần 在 (zài)."]]),
+    T("Nhà bạn có mấy người?", ["你家有几口人"], "Nǐ jiā yǒu jǐ kǒu rén?", ["你家", "有", "几", "口", "人", "吗"],
+      [["几", "Hỏi số lượng nhỏ dùng 几 (jǐ)."], ["口", "Lượng từ đếm người trong nhà: 口 (kǒu)."]], [["吗", "Câu đã có 几 (jǐ) thì không thêm 吗 (ma)."]]),
+    T("Hôm nay là thứ mấy?", ["今天星期几", "今天是星期几"], "Jīntiān xīngqī jǐ?", ["今天", "是", "星期", "几", "什么"],
+      [["几", "Hỏi thứ trong tuần: 星期几 (xīngqī jǐ)."]], [["什么", "Hỏi thứ dùng 星期几, không dùng 什么 (shénme)."]]),
+    T("Tôi không biết lái xe.", ["我不会开车"], "Wǒ bú huì kāichē.", ["我", "不", "会", "开车", "没"],
+      [["会", "Kỹ năng (biết làm) dùng 会 (huì)."]], [["没", "Phủ định của 会 là 不会 (bú huì), không dùng 没."]]),
+    T("Mẹ tôi là bác sĩ.", ["我妈妈是医生", "我的妈妈是医生", "妈妈是医生"], "Wǒ māma shì yīshēng.", ["我妈妈", "是", "医生", "很"],
+      [["是", "“Là” dùng 是 (shì)."]], [["很", "Câu 是 nối hai danh từ, không dùng 很 (hěn)."]]),
+    T("Sách của tôi ở trên bàn.", ["我的书在桌子上", "我的书在桌子上面"], "Wǒ de shū zài zhuōzi shang.", ["我的书", "在", "桌子", "上", "有"],
+      [["在", "Vật + 在 (zài) + nơi chốn."]], [["有", "Vật đã xác định đứng đầu câu dùng 在 (zài), không dùng 有 (yǒu)."]]),
+    T("Ngày mai trời sẽ mưa.", ["明天会下雨", "明天会下雨的"], "Míngtiān huì xià yǔ.", ["明天", "会", "下雨", "了"],
+      [["会", "Dự đoán “sẽ” dùng 会 (huì)."]], [["了", "Việc chưa xảy ra không dùng 了 (le)."]]),
+    T("Tôi muốn mua ba quả táo.", ["我想买三个苹果", "我要买三个苹果"], "Wǒ xiǎng mǎi sān ge píngguǒ.", ["我", "想", "买", "三个", "苹果", "本"],
+      [["个", "Số + lượng từ 个 (ge) + danh từ."]], [["本", "本 (běn) dùng cho sách; quả táo dùng 个 (ge)."]]),
+    T("Bạn đi đâu đấy?", ["你去哪儿", "你去哪里", "你去哪儿呢"], "Nǐ qù nǎr?", ["你", "去", "哪儿", "吗"],
+      [["哪", "Hỏi “đâu” dùng 哪儿 (nǎr)."]], [["吗", "Câu đã có 哪儿 thì không thêm 吗 (ma)."]]),
+    T("Tôi đọc sách ở nhà.", ["我在家看书"], "Wǒ zài jiā kàn shū.", ["我", "在", "家", "看书", "去"],
+      [["在", "在 (zài) + nơi chốn đứng TRƯỚC động từ."]], [["去", "Làm việc ở đâu: 在 + nơi chốn + động từ, không dùng 去 (qù)."]]),
+    T("Họ đều là người Trung Quốc.", ["他们都是中国人"], "Tāmen dōu shì Zhōngguó rén.", ["他们", "都", "是", "中国人", "也"],
+      [["都", "“Đều” là 都 (dōu), đứng trước động từ."]], [["也", "也 (yě) là “cũng”; “đều” là 都 (dōu)."]]),
+    T("Tôi đi ngủ lúc mười giờ tối.", ["我晚上十点睡觉", "我晚上十点睡", "晚上十点我睡觉"], "Wǒ wǎnshang shí diǎn shuìjiào.", ["我", "晚上", "十点", "睡觉", "在"],
+      [["点", "Giờ: số + 点 (diǎn); thời gian đứng trước động từ."]]),
+    T("Cái cốc này rất đẹp.", ["这个杯子很漂亮"], "Zhège bēizi hěn piàoliang.", ["这个", "杯子", "很", "漂亮", "是"],
+      [["很", "Tính từ làm vị ngữ thường có 很 (hěn) đứng trước."]], [["是", "Trước tính từ không dùng 是 (shì)."]]),
+    T("Bạn có thích xem phim không?", ["你喜欢看电影吗", "你喜不喜欢看电影"], "Nǐ xǐhuan kàn diànyǐng ma?", ["你", "喜欢", "看", "电影", "吗", "什么"],
+      [["吗", "Câu hỏi có/không: thêm 吗 (ma) cuối câu."]], [["什么", "Câu hỏi có/không không dùng 什么 (shénme)."]]),
+    T("Chúng ta cùng đi ăn cơm nhé.", ["我们一起去吃饭吧", "我们一起吃饭吧"], "Wǒmen yìqǐ qù chī fàn ba.", ["我们", "一起", "去吃饭", "吧", "吗"],
+      [["一起", "“Cùng nhau” là 一起 (yìqǐ), đứng trước động từ."]], [["吗", "Rủ rê, đề nghị dùng 吧 (ba), không dùng 吗 (ma)."]]),
+  ], [
+    Z("我爸爸是老师。", "Wǒ bàba shì lǎoshī.", "Bố tôi là giáo viên.", [["bố", "ba", "cha"], ["giáo viên", "thầy giáo", "thầy"]]),
+    Z("你家有几口人？", "Nǐ jiā yǒu jǐ kǒu rén?", "Nhà bạn có mấy người?", [["nhà"], ["mấy người", "bao nhiêu người"]]),
+    Z("我在学校学习汉语。", "Wǒ zài xuéxiào xuéxí Hànyǔ.", "Tôi học tiếng Trung ở trường.", [["học"], ["tiếng trung", "tiếng hán", "hán ngữ", "tiếng hoa"], ["trường"]]),
+    Z("现在下午三点。", "Xiànzài xiàwǔ sān diǎn.", "Bây giờ là ba giờ chiều.", [["bây giờ", "hiện giờ"], ["ba giờ", "3 giờ"], ["chiều"]]),
+    Z("这本书很好看。", "Zhè běn shū hěn hǎokàn.", "Quyển sách này rất hay.", [["sách"], ["hay", "thú vị"]]),
+    Z("我想喝一杯茶。", "Wǒ xiǎng hē yì bēi chá.", "Tôi muốn uống một cốc trà.", [["muốn"], ["uống"], ["trà", "chè"]]),
+    Z("他们都是我的同学。", "Tāmen dōu shì wǒ de tóngxué.", "Họ đều là bạn học của tôi.", [["họ"], ["đều"], ["bạn học", "bạn cùng lớp"]]),
+    Z("我女儿今年五岁。", "Wǒ nǚ'ér jīnnián wǔ suì.", "Con gái tôi năm nay năm tuổi.", [["con gái"], ["năm nay"], ["năm tuổi", "5 tuổi"]]),
+    Z("昨天我去商店买东西了。", "Zuótiān wǒ qù shāngdiàn mǎi dōngxi le.", "Hôm qua tôi đi cửa hàng mua đồ.", [["hôm qua"], ["cửa hàng", "tiệm", "shop"], ["mua"]]),
+    Z("你会做中国菜吗？", "Nǐ huì zuò Zhōngguó cài ma?", "Bạn biết nấu món Trung Quốc không?", [["biết"], ["nấu", "làm"], ["trung quốc", "món trung", "đồ trung"]]),
+    Z("猫在椅子下面。", "Māo zài yǐzi xiàmiàn.", "Con mèo ở dưới ghế.", [["mèo"], ["dưới"], ["ghế"]]),
+    Z("今天很冷，明天也很冷。", "Jīntiān hěn lěng, míngtiān yě hěn lěng.", "Hôm nay rất lạnh, ngày mai cũng rất lạnh.", [["hôm nay"], ["ngày mai"], ["cũng"], ["lạnh"]]),
+    Z("我坐出租车去火车站。", "Wǒ zuò chūzūchē qù huǒchēzhàn.", "Tôi đi taxi đến ga tàu.", [["taxi", "tắc xi"], ["ga", "nhà ga"]]),
+    Z("对不起，我不认识他。", "Duìbuqǐ, wǒ bú rènshi tā.", "Xin lỗi, tôi không quen anh ấy.", [["xin lỗi"], ["không quen", "không biết"], ["anh ấy", "ông ấy", "cậu ấy", "người đó", "anh ta"]]),
+    Z("你什么时候回家？", "Nǐ shénme shíhou huí jiā?", "Khi nào bạn về nhà?", [["khi nào", "lúc nào", "bao giờ", "mấy giờ"], ["về nhà"]]),
+  ]);
+
+  // ---------------------- HSK 2 ----------------------
+  add(2, [
+    T("Tôi học tiếng Trung được một năm rồi.", ["我学了一年汉语了", "我学汉语学了一年了", "我学汉语一年了", "我已经学了一年汉语了", "我学了一年中文了"], "Wǒ xuéle yì nián Hànyǔ le.", ["我", "学了", "一年", "汉语", "了", "过"],
+      [["一年", "Khoảng thời gian 一年 (yì nián) đứng sau động từ."]], [["过", "“Đã … được bao lâu rồi” dùng 了 (le), không dùng 过 (guo)."]]),
+    T("Đừng quên gọi điện cho mẹ.", ["别忘了给妈妈打电话", "不要忘了给妈妈打电话", "别忘记给妈妈打电话"], "Bié wàngle gěi māma dǎ diànhuà.", ["别", "忘了", "给", "妈妈", "打电话", "没"],
+      [["给", "Gọi điện cho ai: 给 (gěi) + người + 打电话."]], [["没", "Khuyên “đừng” dùng 别 (bié), không dùng 没 (méi)."]]),
+    T("Anh ấy chạy rất nhanh.", ["他跑得很快", "他跑步跑得很快", "他跑得非常快"], "Tā pǎo de hěn kuài.", ["他", "跑", "得", "很快", "的"],
+      [["得", "Đánh giá hành động: động từ + 得 (de) + tính từ."]], [["的", "Sau động từ, đánh giá mức độ dùng 得 (de), không dùng 的."]]),
+    T("Chiếc điện thoại này là bạn trai tặng tôi.", ["这个手机是男朋友送我的", "这个手机是我男朋友送给我的", "这个手机是男朋友送给我的", "这个手机是我男朋友送我的"], "Zhège shǒujī shì nánpéngyou sòng wǒ de.", ["这个手机", "是", "男朋友", "送我", "的", "了"],
+      [["的", "Nhấn mạnh ai làm: 是 … 的 (shì … de)."]], [["了", "Cấu trúc 是…的 không dùng 了 (le)."]]),
+    T("Sắp đến sinh nhật mẹ rồi.", ["妈妈的生日快到了", "快到妈妈的生日了", "妈妈的生日要到了"], "Māma de shēngrì kuài dào le.", ["妈妈的生日", "快", "到", "了", "过"],
+      [["了", "“Sắp … rồi”: 快 / 要 … 了 (le) ở cuối câu."]], [["过", "Việc sắp xảy ra không dùng 过 (guo)."]]),
+    T("Từ nhà tôi đến công ty mất hai mươi phút.", ["从我家到公司要二十分钟", "从我家到公司需要二十分钟"], "Cóng wǒ jiā dào gōngsī yào èrshí fēnzhōng.", ["从", "我家", "到", "公司", "要二十分钟", "离"],
+      [["从", "“Từ … đến …” là 从 … 到 … (cóng … dào …)."]], [["离", "Đi “từ … đến …” dùng 从…到…; 离 (lí) dùng để nói xa/gần."]]),
+    T("Bạn có muốn đi bơi cùng tôi không?", ["你想跟我一起去游泳吗", "你想和我一起去游泳吗", "你要不要跟我一起去游泳", "你要不要和我一起去游泳"], "Nǐ xiǎng gēn wǒ yìqǐ qù yóuyǒng ma?", ["你", "想", "和我", "一起", "去游泳", "吗"],
+      [["一起", "“Cùng (với ai)” là 跟/和 … 一起 (yìqǐ)."]]),
+    T("Câu hỏi này tôi không hiểu.", ["这个问题我不懂", "我不懂这个问题", "这个问题我不明白", "我不明白这个问题"], "Zhège wèntí wǒ bù dǒng.", ["这个问题", "我", "不", "懂", "吗"],
+      [["不", "Trạng thái “không hiểu” dùng 不懂 (bù dǒng)."]]),
+    T("Tôi thấy câu hỏi này rất dễ.", ["我觉得这个问题很容易", "我觉得这个题很容易", "我觉得这个问题很简单"], "Wǒ juéde zhège wèntí hěn róngyì.", ["我", "觉得", "这个问题", "很", "容易", "想"],
+      [["觉得", "“Thấy rằng” (nhận xét) là 觉得 (juéde)."]], [["想", "Nêu cảm nhận dùng 觉得 (juéde), không dùng 想 (xiǎng)."]]),
+    T("Tôi đi làm bằng xe buýt.", ["我坐公共汽车上班", "我坐公共汽车去上班", "我每天坐公共汽车上班"], "Wǒ zuò gōnggòng qìchē shàngbān.", ["我", "坐", "公共汽车", "上班", "骑"],
+      [["坐", "Đi bằng xe buýt, taxi, máy bay dùng 坐 (zuò)."]], [["骑", "骑 (qí) dùng cho xe đạp, xe máy; xe buýt dùng 坐 (zuò)."]]),
+    T("Phòng của tôi ở bên phải.", ["我的房间在右边", "我的房间在右面"], "Wǒ de fángjiān zài yòubian.", ["我的房间", "在", "右边", "左边"],
+      [["右", "Bên phải: 右边 (yòubian)."]], [["左", "左边 (zuǒbian) là bên trái."]]),
+    T("Anh ấy vẫn chưa đến.", ["他还没来", "他还没有来", "他还没到", "他还没有到"], "Tā hái méi lái.", ["他", "还", "没", "来", "不"],
+      [["没", "“Chưa” dùng 还没 (hái méi)."]], [["不", "“Chưa đến” dùng 没 (méi), không dùng 不 (bù)."]]),
+    T("Ngày nào tôi cũng uống sữa.", ["我每天都喝牛奶", "每天我都喝牛奶"], "Wǒ měi tiān dōu hē niúnǎi.", ["我", "每天", "都", "喝", "牛奶", "也"],
+      [["都", "每天 thường đi với 都 (dōu) đứng trước động từ."]], [["也", "“Ngày nào cũng” dùng 都 (dōu), không dùng 也 (yě)."]]),
+    T("Tôi đến Việt Nam được ba ngày rồi.", ["我来越南三天了", "我到越南三天了", "我已经来越南三天了", "我来越南已经三天了"], "Wǒ lái Yuènán sān tiān le.", ["我", "来", "越南", "三天", "了", "过"],
+      [["了", "“Đã … được bao lâu rồi”: … + 了 (le) cuối câu."]], [["过", "Câu này không dùng 过 (guo)."]]),
+    T("Bài tập hôm nay hơi nhiều.", ["今天的作业有点儿多", "今天作业有点儿多", "今天的作业有点多"], "Jīntiān de zuòyè yǒudiǎnr duō.", ["今天的作业", "有点儿", "多", "一点儿"],
+      [["有点", "“Hơi (không như ý)” là 有点儿 (yǒudiǎnr), đứng TRƯỚC tính từ."]], [["一点儿", "一点儿 đứng sau tính từ khi so sánh; “hơi nhiều” là 有点儿多."]]),
+  ], [
+    Z("我已经两天没看见他了。", "Wǒ yǐjīng liǎng tiān méi kànjiàn tā le.", "Đã hai ngày rồi tôi không thấy anh ấy.", [["hai ngày", "2 ngày"], ["không thấy", "không gặp", "chưa thấy", "chưa gặp"]]),
+    Z("这件衣服是我姐姐给我买的。", "Zhè jiàn yīfu shì wǒ jiějie gěi wǒ mǎi de.", "Bộ quần áo này là chị gái mua cho tôi.", [["quần áo", "áo"], ["chị"], ["mua"]]),
+    Z("外面下雪了，很冷。", "Wàimiàn xià xuě le, hěn lěng.", "Bên ngoài tuyết rơi rồi, rất lạnh.", [["ngoài"], ["tuyết"], ["lạnh"]]),
+    Z("他跑步跑得很快。", "Tā pǎobù pǎo de hěn kuài.", "Anh ấy chạy rất nhanh.", [["chạy"], ["nhanh"]]),
+    Z("你的眼睛真漂亮。", "Nǐ de yǎnjing zhēn piàoliang.", "Mắt của bạn thật đẹp.", [["mắt"], ["đẹp"]]),
+    Z("我们坐公共汽车去吧。", "Wǒmen zuò gōnggòng qìchē qù ba.", "Chúng ta đi xe buýt nhé.", [["chúng ta", "chúng mình", "chúng tôi"], ["xe buýt", "xe bus"]]),
+    Z("医生让我多休息。", "Yīshēng ràng wǒ duō xiūxi.", "Bác sĩ bảo tôi nghỉ ngơi nhiều.", [["bác sĩ"], ["bảo", "khuyên", "dặn", "cho"], ["nghỉ"]]),
+    Z("你知道他为什么没来吗？", "Nǐ zhīdào tā wèishénme méi lái ma?", "Bạn có biết tại sao anh ấy không đến không?", [["biết"], ["tại sao", "vì sao", "sao"], ["không đến", "chưa đến", "không tới", "chưa tới"]]),
+    Z("这个西瓜比那个大。", "Zhège xīguā bǐ nàge dà.", "Quả dưa hấu này to hơn quả kia.", [["dưa hấu"], ["to hơn", "lớn hơn"]]),
+    Z("我每天晚上十一点睡觉。", "Wǒ měi tiān wǎnshang shíyī diǎn shuìjiào.", "Mỗi tối tôi ngủ lúc mười một giờ.", [["mỗi", "hằng", "hàng", "tối nào"], ["mười một giờ", "11 giờ"], ["ngủ"]]),
+    Z("上个月我去了上海。", "Shàng ge yuè wǒ qùle Shànghǎi.", "Tháng trước tôi đã đi Thượng Hải.", [["tháng trước"], ["thượng hải"]]),
+    Z("孩子们在外面玩儿呢。", "Háizimen zài wàimiàn wánr ne.", "Bọn trẻ đang chơi ở bên ngoài.", [["trẻ", "con", "bé"], ["chơi"], ["ngoài"]]),
+    Z("从这儿到机场要一个小时。", "Cóng zhèr dào jīchǎng yào yí ge xiǎoshí.", "Từ đây đến sân bay mất một tiếng.", [["từ đây", "từ chỗ này"], ["sân bay"], ["một tiếng", "1 tiếng", "một giờ", "1 giờ"]]),
+    Z("我找了很长时间，可是没找到。", "Wǒ zhǎole hěn cháng shíjiān, kěshì méi zhǎodào.", "Tôi đã tìm rất lâu nhưng không tìm thấy.", [["tìm"], ["lâu"], ["nhưng", "mà"], ["không thấy", "không tìm thấy", "chưa thấy", "chưa tìm thấy", "không tìm được", "chưa tìm được"]]),
+    Z("欢迎你来我家玩儿！", "Huānyíng nǐ lái wǒ jiā wánr!", "Hoan nghênh bạn đến nhà tôi chơi!", [["hoan nghênh", "chào mừng"], ["nhà"], ["chơi"]]),
+  ]);
+
+  // ---------------------- HSK 3 (chuẩn 3.0) ----------------------
+  add("3.0-3", [
+    T("Bạn đã chuẩn bị xong chưa?", ["你准备好了吗", "你准备好了没有", "你准备好了没"], "Nǐ zhǔnbèi hǎo le ma?", ["你", "准备", "好了", "吗", "过"],
+      [["好", "Bổ ngữ kết quả 好 (hǎo): chuẩn bị xong, làm xong."]], [["过", "Hỏi đã xong chưa dùng 好了吗, không dùng 过 (guo)."]]),
+    T("Tôi quên mang chìa khoá rồi.", ["我忘了带钥匙", "我忘带钥匙了", "我忘记带钥匙了", "我忘了带钥匙了"], "Wǒ wàngle dài yàoshi.", ["我", "忘了", "带", "钥匙", "拿"],
+      [["带", "Mang theo người: 带 (dài)."]]),
+    T("Phòng tôi to bằng phòng bạn.", ["我的房间跟你的一样大", "我的房间和你的一样大", "我的房间跟你的房间一样大", "我的房间和你的房间一样大"], "Wǒ de fángjiān gēn nǐ de yíyàng dà.", ["我的房间", "跟", "你的", "一样", "大", "比"],
+      [["一样", "“Bằng” dùng A 跟 B 一样 + tính từ (yíyàng)."]], [["比", "比 (bǐ) dùng cho so sánh hơn; “bằng” dùng 跟…一样."]]),
+    T("Bạn để cái túi ở đâu rồi?", ["你把包放在哪儿了", "你把包放哪儿了", "你把包放在哪里了"], "Nǐ bǎ bāo fàng zài nǎr le?", ["你", "把", "包", "放在", "哪儿", "了", "被"],
+      [["把", "Hỏi đã đặt vật ở đâu: 把 (bǎ) + vật + 放在 + 哪儿."]], [["被", "Người làm đứng đầu câu dùng 把 (bǎ), không dùng 被 (bèi)."]]),
+    T("Tôi nghe không hiểu anh ấy nói gì.", ["我听不懂他说什么", "他说什么我听不懂", "我听不懂他说的话"], "Wǒ tīng bu dǒng tā shuō shénme.", ["我", "听不懂", "他", "说什么", "没"],
+      [["不懂", "Bổ ngữ khả năng phủ định: 听不懂 (tīng bu dǒng) = nghe không hiểu được."]], [["没", "Không có khả năng hiểu dùng 听不懂, không dùng 没 (méi)."]]),
+    T("Cái đồng hồ này đắt quá, tôi mua không nổi.", ["这块手表太贵了我买不起", "这个手表太贵了我买不起"], "Zhè kuài shǒubiǎo tài guì le, wǒ mǎi bu qǐ.", ["这块手表", "太贵了", "我", "买不起", "没"],
+      [["买不起", "Không đủ tiền mua: 买不起 (mǎi bu qǐ)."]]),
+    T("Tôi vừa về đến nhà thì trời mưa.", ["我刚到家就下雨了", "我一到家就下雨了", "我刚回到家就下雨了", "我刚回家就下雨了"], "Wǒ gāng dào jiā jiù xià yǔ le.", ["我", "刚到家", "就", "下雨了", "才"],
+      [["就", "Hai việc nối tiếp ngay: 刚 / 一 … 就 (jiù) …"]], [["才", "Việc xảy ra ngay dùng 就 (jiù), không dùng 才 (cái)."]]),
+    T("Để học tốt tiếng Trung, anh ấy sang Trung Quốc du học.", ["为了学好汉语他去中国留学了", "他为了学好汉语去中国留学了", "为了学好汉语他去中国留学", "为了学好中文他去中国留学了"], "Wèile xuéhǎo Hànyǔ, tā qù Zhōngguó liúxué le.", ["为了", "学好汉语", "他", "去中国", "留学了", "因为"],
+      [["为了", "Chỉ mục đích: 为了 (wèile)."]], [["因为", "因为 (yīnwèi) chỉ nguyên nhân; mục đích dùng 为了."]]),
+    T("Cuối cùng anh ấy cũng tìm thấy chìa khoá.", ["他终于找到钥匙了", "他终于找到了钥匙", "最后他找到了钥匙", "他最后找到了钥匙"], "Tā zhōngyú zhǎodào yàoshi le.", ["他", "终于", "找到", "钥匙", "了", "找过"],
+      [["找到", "Tìm thấy: 找到 (zhǎodào) — 到 là bổ ngữ kết quả."]]),
+    T("Cái váy này bạn mặc thử xem.", ["这条裙子你试试吧", "你试试这条裙子吧", "这条裙子你穿上试试吧", "你试一下这条裙子吧", "这条裙子你试一下吧"], "Zhè tiáo qúnzi nǐ shìshi ba.", ["这条裙子", "你", "试试", "吧", "件"],
+      [["试", "Thử: 试试 / 试一下 (shì)."]], [["件", "Lượng từ của váy, quần là 条 (tiáo)."]]),
+    T("Tôi định học tiếng Trung thêm một năm nữa.", ["我打算再学一年汉语", "我打算再学一年中文", "我打算再学一年"], "Wǒ dǎsuàn zài xué yì nián Hànyǔ.", ["我", "打算", "再", "学一年", "汉语", "又"],
+      [["再", "“Thêm … nữa” (việc chưa xảy ra) dùng 再 (zài)."]], [["又", "又 (yòu) dùng cho việc đã xảy ra."]]),
+    T("Ai cũng thích anh ấy.", ["谁都喜欢他", "大家都喜欢他", "谁也喜欢他"], "Shéi dōu xǐhuan tā.", ["谁", "都", "喜欢", "他", "什么"],
+      [["都", "“Ai cũng” = 谁都 (shéi dōu) / 大家都."]]),
+    T("Tôi bị cảm rồi, hôm nay không đi học được.", ["我感冒了今天不能去上课", "我感冒了今天不能上课", "我感冒了今天不能去上学", "我感冒了今天不能去学校"], "Wǒ gǎnmào le, jīntiān bù néng qù shàngkè.", ["我", "感冒了", "今天", "不能", "去上课", "没"],
+      [["不能", "Không thể (do hoàn cảnh): 不能 (bù néng)."]], [["没", "Việc hôm nay không thể làm dùng 不能, không dùng 没 (méi)."]]),
+    T("Bức ảnh này chụp rất đẹp.", ["这张照片照得很好", "这张照片拍得很好", "这张照片照得很漂亮", "这张照片拍得很漂亮", "这张照片照得真好"], "Zhè zhāng zhàopiàn zhào de hěn hǎo.", ["这张照片", "照", "得", "很好", "的"],
+      [["得", "Đánh giá: động từ + 得 (de) + tính từ."]], [["的", "Sau động từ, đánh giá mức độ dùng 得, không dùng 的."]]),
+    T("Lúc tôi về đến nhà thì mẹ đang nấu cơm.", ["我回到家的时候妈妈正在做饭", "我回家的时候妈妈正在做饭", "我回到家的时候妈妈在做饭", "我回家的时候妈妈在做饭"], "Wǒ huídào jiā de shíhou, māma zhèngzài zuò fàn.", ["我回到家", "的时候", "妈妈", "正在", "做饭", "了"],
+      [["的时候", "“Lúc …” là … 的时候 (de shíhou)."]], [["了", "Hành động đang diễn ra không dùng 了 (le)."]]),
+  ], [
+    Z("你先别着急，听我说完。", "Nǐ xiān bié zháojí, tīng wǒ shuō wán.", "Bạn đừng vội, nghe tôi nói hết đã.", [["đừng vội", "đừng sốt ruột", "đừng lo", "bình tĩnh"], ["nghe"], ["nói hết", "nói xong"]]),
+    Z("我对这里的环境很满意。", "Wǒ duì zhèli de huánjìng hěn mǎnyì.", "Tôi rất hài lòng với môi trường ở đây.", [["hài lòng"], ["môi trường"]]),
+    Z("他的个子比我高一点儿。", "Tā de gèzi bǐ wǒ gāo yìdiǎnr.", "Anh ấy cao hơn tôi một chút.", [["cao hơn"], ["một chút", "một tí", "chút", "một ít"]]),
+    Z("这个字我写错了。", "Zhège zì wǒ xiěcuò le.", "Chữ này tôi viết sai rồi.", [["chữ"], ["viết sai", "viết nhầm", "viết lộn"]]),
+    Z("会议几点开始？", "Huìyì jǐ diǎn kāishǐ?", "Cuộc họp mấy giờ bắt đầu?", [["họp"], ["mấy giờ"], ["bắt đầu"]]),
+    Z("我的钱包不见了，你看见了吗？", "Wǒ de qiánbāo bú jiàn le, nǐ kànjiàn le ma?", "Ví của tôi không thấy đâu nữa, bạn có thấy không?", [["ví"], ["không thấy", "mất"], ["bạn"]]),
+    Z("这件事你最好先问问经理。", "Zhè jiàn shì nǐ zuìhǎo xiān wènwen jīnglǐ.", "Việc này tốt nhất bạn nên hỏi giám đốc trước.", [["việc này", "chuyện này"], ["tốt nhất", "nên"], ["hỏi"], ["giám đốc", "quản lý", "sếp"]]),
+    Z("他一直在等你的电话。", "Tā yìzhí zài děng nǐ de diànhuà.", "Anh ấy vẫn luôn đợi điện thoại của bạn.", [["luôn", "suốt", "mãi", "vẫn"], ["đợi", "chờ"], ["điện thoại", "cuộc gọi"]]),
+    Z("周末我一般在家打扫房间。", "Zhōumò wǒ yìbān zài jiā dǎsǎo fángjiān.", "Cuối tuần tôi thường ở nhà dọn phòng.", [["cuối tuần"], ["thường", "hay"], ["dọn"]]),
+    Z("这个地方我以前来过。", "Zhège dìfang wǒ yǐqián láiguo.", "Nơi này trước đây tôi từng đến rồi.", [["nơi này", "chỗ này"], ["trước đây", "trước kia", "hồi trước"], ["từng", "đã đến", "đến rồi"]]),
+    Z("你需要什么帮助，就告诉我。", "Nǐ xūyào shénme bāngzhù, jiù gàosu wǒ.", "Bạn cần giúp gì thì cứ nói với tôi.", [["cần"], ["giúp"], ["nói", "bảo", "cho tôi biết"]]),
+    Z("这个周末天气怎么样？", "Zhège zhōumò tiānqì zěnmeyàng?", "Cuối tuần này thời tiết thế nào?", [["cuối tuần"], ["thời tiết"], ["thế nào", "ra sao"]]),
+    Z("她笑着说：“没关系。”", "Tā xiàozhe shuō: “Méi guānxi.”", "Cô ấy cười nói: “Không sao.”", [["cười"], ["không sao", "không có gì", "không vấn đề"]]),
+    Z("妹妹的房间总是很干净。", "Mèimei de fángjiān zǒngshì hěn gānjìng.", "Phòng của em gái lúc nào cũng rất sạch.", [["em gái"], ["lúc nào cũng", "luôn"], ["sạch"]]),
+    Z("图书馆里请不要大声说话。", "Túshūguǎn li qǐng bú yào dà shēng shuōhuà.", "Trong thư viện xin đừng nói to.", [["thư viện"], ["đừng", "không được", "không"], ["nói to", "to tiếng", "nói lớn", "lớn tiếng"]]),
+  ]);
+})();

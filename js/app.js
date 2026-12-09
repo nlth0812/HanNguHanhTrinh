@@ -701,12 +701,99 @@ function drawVocab() {
         <button class="btn ${isKnown(w) ? "" : "ok"}" data-act="known">${isKnown(w) ? "Bỏ đánh dấu" : "Đã thuộc ✓"}</button>
       </div>
       <span class="muted" style="font-size:14px">Từ ${vIdx + 1}/${list.length} · ${esc(w.t)}${w.lv ? ` · <b class="lvtag">${esc(w.lv)}</b>` : ""}</span>
-    </div>`;
+    </div>
+    ${vStrokeBox(w.h)}`;
+  vStrokes(w.h);
   $("#vgrid").innerHTML = list.map((x, i) => `
     <div class="vcard ${isKnown(x) ? "known" : ""} ${i === vIdx ? "cur" : ""}" data-act="vpick" data-i="${i}" role="button" tabindex="0">
       ${x.lv ? `<span class="lvtag">${esc(x.lv)}</span>` : ""}<span class="hz">${esc(x.h)}</span><span class="py">${esc(x.p)}</span><span class="v">${esc(x.v)}</span>
     </div>`).join("");
 }
+
+// ---------- 5b. THỨ TỰ NÉT CỦA TỪ ĐANG HỌC ----------
+// Mỗi chữ của từ có một ô 田 riêng (thư viện Hanzi Writer, xem loadHZW ở mục 4d).
+// Đổi sang từ khác thì tự chạy hoạt hình lần lượt từng chữ; bấm vào một chữ để xem riêng chữ đó.
+// ✍ Tập viết: viết từng nét vào ô của chữ đang chọn, máy chấm nét đúng/sai.
+let vsW = [], vsTok = 0, vsGen = 0, vsSel = 0, vsLast = "", vsQuiz = false, vsWant = false;   // vsGen: lượt tạo ô chữ · vsTok: lượt chạy hoạt hình
+const vsChars = (h) => [...h].filter(isZh);
+function vStrokeBox(h) {
+  const cs = vsChars(h);
+  if (!cs.length) return "";
+  if (vsSel >= cs.length) vsSel = 0;
+  return `<div class="vstroke">
+    <div class="dhead"><b>✍ Thứ tự nét</b><span class="muted" id="vsmsg" style="font-size:14px">${vsQuiz ? "Viết từng nét vào ô có viền đỏ" : "Bấm vào một chữ để xem riêng chữ đó"}</span></div>
+    <div class="vs-chars">${cs.map((c, i) => `
+      <div class="vs-box ${i === vsSel ? "on" : ""}" data-act="vssel" data-i="${i}" role="button" tabindex="0" aria-label="Thứ tự nét chữ ${esc(c)}">
+        <span class="tian vs-w" id="vsw${i}"><span class="hz">${esc(c)}</span></span>
+        <small class="muted" id="vsn${i}">&nbsp;</small></div>`).join("")}</div>
+    <div class="row">
+      <button class="btn sm" data-act="vsplay">▶ Xem lại thứ tự nét</button>
+      <button class="btn sm ${vsQuiz ? "ok" : "ghost"}" data-act="vsquiz">${vsQuiz ? "✕ Dừng tập viết" : `✍ Tập viết chữ ${esc(cs[vsSel])}`}</button>
+      <button class="btn sm ghost" data-act="vsmore">🖌 Luyện viết nâng cao</button>
+    </div></div>`;
+}
+function vStrokes(h) {
+  const cs = vsChars(h);
+  const auto = h !== vsLast;                  // chỉ tự chạy khi vừa chuyển sang từ khác
+  if (auto) { vsLast = h; vsSel = 0; vsQuiz = false; }
+  const gen = ++vsGen, tok = ++vsTok; vsW = [];
+  if (!cs.length) return;
+  loadHZW().then((HW) => {
+    if (gen !== vsGen) return;
+    const dark = matchMedia("(prefers-color-scheme: dark)").matches;
+    cs.forEach((c, i) => {
+      const el = $("#vsw" + i); if (!el) return;
+      el.innerHTML = "";
+      vsW[i] = HW.create(el, c, {
+        width: 116, height: 116, padding: 6, showOutline: true, showCharacter: true,
+        strokeColor: dark ? "#f3e9de" : "#231a15", radicalColor: dark ? "#ff6d50" : "#c23a22",
+        outlineColor: dark ? "#3a2e27" : "#e8dccb", highlightColor: "#e3ad3a", drawingColor: dark ? "#ff6d50" : "#c23a22",
+        delayBetweenStrokes: 200, strokeAnimationSpeed: 1.3,
+        onLoadCharDataSuccess: (d) => { const s = $("#vsn" + i); if (s && gen === vsGen) s.textContent = `${d.strokes.length} nét`; },
+        onLoadCharDataError: () => { if (gen !== vsGen) return; vsW[i] = null; el.innerHTML = `<span class="hz">${esc(c)}</span>`; }
+      });
+    });
+    if (vsQuiz) vsStartQuiz(gen);
+    else if ((auto || vsWant) && tok === vsTok) { vsWant = false; vsPlay(tok); }
+  }).catch(() => { const m = $("#vsmsg"); if (m && gen === vsGen) m.textContent = "Chưa tải được dữ liệu nét chữ (cần mạng)."; });
+}
+// Chạy hoạt hình lần lượt từng chữ (hoặc chỉ 1 chữ khi truyền only)
+async function vsPlay(tok, only) {
+  for (let i = 0; i < vsW.length; i++) {
+    if (tok !== vsTok) return;
+    if (only != null && i !== only) continue;
+    const w = vsW[i]; if (!w) continue;
+    try { await Promise.race([w.animateCharacter(), new Promise((r) => setTimeout(r, 12000))]); } catch (e) {}
+    await new Promise((r) => setTimeout(r, 300));
+  }
+}
+function vsStartQuiz(gen) {
+  const w = vsW[vsSel]; if (!w || gen !== vsGen) return;
+  w.quiz({ onComplete: (r) => {
+    if (gen !== vsGen) return;
+    vsQuiz = false; logActivity("ex");
+    toast(r.totalMistakes ? `Xong! Sai ${r.totalMistakes} nét, viết lại cho nhớ nhé.` : "Tuyệt vời! Viết đúng hết các nét 加油!");
+    drawVocab();
+  } });
+}
+ACT.vssel = (b) => {
+  const i = Number(b.dataset.i);
+  if (vsQuiz) { if (i !== vsSel) { vsSel = i; drawVocab(); } return; }   // đang tập viết: nét vẽ trong ô không tính là bấm; bấm ô khác thì tập chữ đó
+  vsSel = i; vsTok++;
+  document.querySelectorAll(".vs-box").forEach((x, k) => x.classList.toggle("on", k === i));
+  const q = $("[data-act=vsquiz]"); if (q) q.textContent = `✍ Tập viết chữ ${vsChars(vsLast)[i] || ""}`;
+  vsPlay(vsTok, i);
+};
+ACT.vsplay = () => {
+  if (vsQuiz) { vsQuiz = false; vsWant = true; drawVocab(); return; }   // vẽ lại ô chữ xong sẽ tự chạy
+  vsTok++; vsPlay(vsTok);
+};
+ACT.vsquiz = () => { vsQuiz = !vsQuiz; drawVocab(); if (vsQuiz) toast("Dùng chuột hoặc ngón tay viết từng nét vào ô"); };
+ACT.vsmore = () => {
+  const w = vList()[vIdx]; if (!w) return;
+  veWord = w.h; veChar = vsChars(w.h)[vsSel] || vsChars(w.h)[0] || ""; veMode = ""; veInfo = "";
+  location.hash = "#ve";
+};
 
 ACT.vall = () => { vAll = !vAll; vTopic = "Tất cả"; vIdx = 0; vShow = false; RENDER.vocab(); };
 ACT.topic = (b) => { vTopic = b.dataset.t; vIdx = 0; vShow = false; drawVocab(); };

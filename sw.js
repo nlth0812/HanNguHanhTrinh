@@ -7,7 +7,7 @@
 // - Không đụng tới đăng nhập, Firestore, dịch máy, nhận dạng chữ viết tay (luôn cần mạng).
 // Khi đổi danh sách file bên dưới, tăng số VERSION để xoá bộ nhớ cũ.
 // ============================================================
-const VERSION = "v3";
+const VERSION = "v4";
 const APP_CACHE = "hnht-app-" + VERSION;
 const CDN_CACHE = "hnht-cdn-" + VERSION;
 
@@ -16,8 +16,8 @@ const APP_FILES = [
   "/js/app.js", "/js/pwa.js", "/js/firebase-config.js",
   "/js/data-hsk1.js", "/js/data-hsk2.js", "/js/data-hsk30.js", "/js/data-hsk34-30.js", "/js/data-hsk56-30.js",
   "/js/data-nguphap34.js", "/js/data-nguphap56.js", "/js/data-nguphap-them.js",
-  "/js/data-luyendich.js", "/js/data-luyendich-them.js", "/js/data-luyendoc.js", "/js/data-luyendoc-them.js",
-  "/js/data-khaushi.js", "/js/data-shadowing.js", "/js/data-podcast.js", "/js/data-thithu.js",
+  "/js/data-luyendich.js", "/js/data-luyendich-them.js", "/js/data-luyendich-hsk123.js", "/js/data-luyendoc.js", "/js/data-luyendoc-them.js",
+  "/js/data-khaushi.js", "/js/data-shadowing.js", "/js/data-podcast.js", "/js/data-thithu.js", "/js/data-thithu-them.js",
   "/js/data-chatbot.js", "/js/data-bothu.js",
   "/icons/icon-192.png", "/icons/icon-512.png", "/icons/favicon-32.png", "/icons/apple-touch-icon.png"
 ];

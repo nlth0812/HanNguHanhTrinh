@@ -127,6 +127,16 @@ input[type=text],input[type=search],input[type=number],select{min-height:46px;pa
 .vcard.known::after{content:"✓";position:absolute;top:6px;right:10px;color:var(--ok);font-weight:800}
 .vcard.cur{outline:3px solid var(--red);outline-offset:-1px}
 @media(max-width:700px){.study{grid-template-columns:minmax(0,1fr);text-align:center}.study .row{justify-content:center}}
+/* Thứ tự nét trong thẻ từ vựng */
+.vstroke{grid-column:1/-1;border-top:1.5px dashed var(--line);padding-top:14px;display:grid;gap:10px}
+.vstroke .dhead{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+.vs-chars{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+.vs-box{display:grid;justify-items:center;gap:4px;background:transparent;border:2px solid transparent;border-radius:14px;padding:6px;cursor:pointer;color:inherit;font:inherit}
+.vs-box.on{border-color:var(--red)}
+.vs-w.tian{--s:116px;width:116px;height:116px;display:grid;place-items:center}
+.vs-w.tian>span{font-size:76px}
+.vs-w svg{display:block}
+.vstroke .row{justify-content:center}
 
 /* ---------- 9. Ngữ pháp ---------- */
 .gwrap{display:grid;grid-template-columns:260px minmax(0,1fr);gap:20px;align-items:start}

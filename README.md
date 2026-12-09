@@ -57,3 +57,8 @@ Khoá service account của Firebase chỉ nằm trong **GitHub → Settings →
 - **Sửa lỗi chi tiết**: AI trả JSON `{zh, vi, ok, better, errors[{wrong,right,why}], fix, gram, new[], used[]}`. Câu sai hiện "Câu của bạn" (chữ thừa gạch đỏ) và "Nên nói" (chữ sửa tô xanh), từng lỗi + giải thích, điểm ngữ pháp liên quan. Câu đúng hiện ✓. Mọi câu bị sửa lưu vào **📒 Câu đã được sửa** (trong máy, `hnht-ai-fix`, tối đa 50).
 - **🎯 Ôn từ hay sai**: sổ `state.miss` (đồng bộ theo tài khoản) ghi từ làm sai ở *Luyện tập → Ôn từ vựng*, từ đúng mà bị AI sửa, và từ bấm ⭐. Chủ đề này chọn tối đa 8 từ (thiếu thì lấy từ chưa thuộc), AI hỏi để học viên dùng lại từng từ; dùng đúng → tick xanh và trừ khỏi sổ.
 - **Bấm vào từ** trong tin nhắn của AI → thẻ pinyin, nghĩa, cấp HSK, 🔊, ✍ Luyện viết (mở trang Vẽ chữ), 📖 Từ điển, ⭐ Thêm vào ôn tập.
+
+## Thêm đề thi thử, câu dịch HSK 1–3 & thứ tự nét ở Từ vựng
+- `js/data-thithu-them.js`: thêm đề số 2, 3, 4 cho HSK 1, 2, 3 (mỗi cấp giờ có 4 đề). Cấu trúc giống `data-thithu.js`; câu dịch Việt → Trung nằm luôn trong đề.
+- `js/data-luyendich-hsk123.js`: mỗi cấp HSK 1, 2, 3 thêm 15 câu Việt → Trung và 15 câu Trung → Việt (HSK 1 và HSK 2 chuẩn cũ dùng chung danh sách với chuẩn 3.0).
+- Từ vựng → thẻ từ đang học có phần **✍ Thứ tự nét** (mục 5b trong `js/app.js`): mỗi chữ một ô, tự chạy hoạt hình khi chọn từ; bấm vào chữ để xem riêng; **✍ Tập viết** để viết từng nét có chấm; **🖌 Luyện viết nâng cao** mở trang Vẽ chữ. Dữ liệu nét lấy từ Hanzi Writer (cần mạng lần đầu).
